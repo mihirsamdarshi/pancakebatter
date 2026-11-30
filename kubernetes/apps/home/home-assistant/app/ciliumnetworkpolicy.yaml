@@ -1,0 +1,23 @@
+---
+# Default-deny in both directions for every pod in `home` that is on the pod
+# network: today the sqlite-export job and the VolSync mover. Neither needs
+# the network. The export reads the node-local PVC, and the mover's repository
+# is an NFS volume that the kubelet mounts, which is outside pod policy.
+# Neighbours that come later (Mosquitto) add their own allow policies.
+#
+# Home Assistant itself is not covered: a host-network pod is not a Cilium
+# endpoint, so no CiliumNetworkPolicy selects it. Envoy reaches it on the
+# node address, and it reaches the LAN, cluster DNS and the internet as the
+# node does.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: home-assistant
+spec:
+  endpointSelector: {}
+  # An empty rule allows nothing; its presence turns on default-deny for that
+  # direction (Cilium's documented deny-all form).
+  ingress:
+    - {}
+  egress:
+    - {}
