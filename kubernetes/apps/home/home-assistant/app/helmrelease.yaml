@@ -1,0 +1,207 @@
+---
+# Home Assistant, side by side with the one on the Raspberry Pi at
+# 192.168.1.150:8123. This copy starts empty. The Pi stays in charge until
+# cutover (README.md): stop the Pi, copy its /config here, start this one. Do
+# not give this copy the Pi's integrations while the Pi runs, or both act on
+# the same devices.
+#
+# Host network: the pod uses talos-03's own network (192.168.10.23). Only then
+# does it see mDNS from the LAN (192.168.1.0/24), once the UCG reflects mDNS
+# between the LAN and VLAN 10 (README.md, "Before cutover"). A normal pod never
+# receives multicast. It also means Home Assistant listens on
+# 192.168.10.23:8123 directly, behind its own login, as the Pi does on
+# 192.168.1.150:8123. Pod network policy does not cover a host-network pod.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: home-assistant
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: home-assistant
+  interval: 1h
+  # Longer than the startup probe's 10 minutes. With Flux's default of 5m, a
+  # slow first start after an image bump fails the upgrade, and the rollback
+  # starts the older image on data the newer one may already have migrated.
+  timeout: 15m
+  values:
+    defaultPodOptions:
+      hostNetwork: true
+      # Cluster DNS first, so that later neighbours in `home` (Mosquitto)
+      # resolve by Service name. CoreDNS forwards LAN names to the UCG.
+      dnsPolicy: ClusterFirstWithHostNet
+      # The volume is node-local (local-retain), so Home Assistant stays on
+      # one node. talos-01 is short of memory and holds the GPU.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - talos-03
+      # The image runs as `nobody`. 568 is the user the other apps here use,
+      # and the volsync and sqlite-export defaults. The image keeps everything
+      # it writes under /config (HOME, and the venv for custom integrations).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      home-assistant:
+        # One writer on an RWO volume, and one owner of host port 8123.
+        strategy: Recreate
+        initContainers:
+          # configuration.yaml is seeded once, on first start: without the
+          # http block, Home Assistant answers 400 to every request through
+          # Envoy. The other files are the ones Home Assistant writes with its
+          # own default config, which it skips when configuration.yaml exists.
+          # After that the files are Home Assistant's. At cutover the Pi's
+          # files replace them (README.md).
+          seed-config:
+            image: &image
+              repository: ghcr.io/home-operations/home-assistant
+              tag: 2026.11.3@sha256:ff4d1eac299572ed4f2858ca160df7e5e13e4c5ef74bf458f2a27fd1290a29bb
+            command:
+              - /bin/bash
+              - -c
+              - |
+                set -eu
+                if [ ! -f /config/configuration.yaml ]; then
+                  cp /seed/configuration.yaml /config/configuration.yaml
+                  [ -f /config/automations.yaml ] || printf '[]' > /config/automations.yaml
+                  [ -f /config/scripts.yaml ] || : > /config/scripts.yaml
+                  [ -f /config/scenes.yaml ] || : > /config/scenes.yaml
+                fi
+            securityContext: &securityContext
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+        containers:
+          app:
+            image: *image
+            probes:
+              # TCP: Home Assistant has no unauthenticated health endpoint.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: &port 8123
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              # The first start builds the venv; a restored config may also
+              # install custom integrations' requirements.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 120
+            securityContext: *securityContext
+            # Nominal for an empty instance. Check the Pi's use before cutover.
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+    configMaps:
+      seed:
+        data:
+          # Home Assistant's own default configuration.yaml (2026.11.3), plus
+          # the http block.
+          configuration.yaml: |
+            # Loads default set of integrations. Do not remove.
+            default_config:
+
+            # Load frontend themes from the themes folder
+            frontend:
+              themes: !include_dir_merge_named themes
+
+            automation: !include automations.yaml
+            script: !include scripts.yaml
+            scene: !include scenes.yaml
+
+            # Envoy (envoy-internal) adds X-Forwarded-For. Home Assistant
+            # answers 400 to a forwarded request from any other address.
+            # Envoy's requests should come from the Envoy pod (10.42.0.0/16):
+            # Cilium does not masquerade pod traffic to a node in native
+            # routing. The node addresses are a guard until the first deploy
+            # shows the real peer address (kubernetes/apps/home/home-assistant/
+            # README.md in the cluster repo, "Reverse proxy").
+            http:
+              use_x_forwarded_for: true
+              trusted_proxies:
+                - 10.42.0.0/16
+                - 192.168.10.21
+                - 192.168.10.22
+                - 192.168.10.23
+    service:
+      home-assistant:
+        controller: home-assistant
+        ports:
+          http:
+            port: *port
+    route:
+      home-assistant:
+        hostnames:
+          - ha.${SECRET_DOMAIN_LOCAL}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: home-assistant
+                port: *port
+    persistence:
+      # configuration.yaml, .storage (integrations, devices, users) and the
+      # recorder database home-assistant_v2.db.
+      config:
+        type: persistentVolumeClaim
+        storageClass: local-retain
+        accessMode: ReadWriteOnce
+        size: 10Gi
+        retain: true
+        advancedMounts:
+          home-assistant:
+            seed-config:
+              - path: /config
+            app:
+              - path: /config
+      seed:
+        type: configMap
+        identifier: seed
+        advancedMounts:
+          home-assistant:
+            seed-config:
+              - path: /seed
+                readOnly: true
+      # The root filesystem is read-only; uv, ffmpeg and go2rtc write here.
+      tmp:
+        type: emptyDir
+        sizeLimit: 1Gi
+        advancedMounts:
+          home-assistant:
+            app:
+              - path: /tmp

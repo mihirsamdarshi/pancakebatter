@@ -98,7 +98,8 @@ ten minutes before.
 | fantasy                | 13:20          | 13:30                 |
 | atuin-linux            | 13:35          | 13:45                 |
 | atuin-mac              | 13:50          | 14:00                 |
-| next platform apps     | 14:05, 14:20 … | 14:15, 14:30 …        |
+| home-assistant         | 14:05          | 14:15                 |
+| next platform apps     | 14:20, 14:35 … | 14:30, 14:45 …        |
 
 ## SQLite
 

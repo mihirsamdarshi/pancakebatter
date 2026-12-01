@@ -1,0 +1,28 @@
+---
+# Default-deny in both directions for every pod in `home` that is on the pod
+# network: today the sqlite-export job and the VolSync mover. Neither needs
+# the network. The export reads the node-local PVC, and the mover's repository
+# is an NFS volume that the kubelet mounts, which is outside pod policy.
+#
+# It selects the whole namespace but belongs to the home-assistant
+# Kustomization. When the first neighbour (Mosquitto) arrives, move it next to
+# ../../namespace.yaml, so that removing Home Assistant does not drop the
+# neighbours' default-deny. Each neighbour adds its own allow policy.
+#
+# Home Assistant itself is not covered: a host-network pod is not a Cilium
+# endpoint, so no CiliumNetworkPolicy selects it. Cilium sees it as the `host`
+# entity on talos-03 and `remote-node` elsewhere. A neighbour that admits Home
+# Assistant must do so with fromEntities (host, remote-node), never
+# fromEndpoints on Home Assistant's labels, which match nothing.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: home-assistant
+spec:
+  endpointSelector: {}
+  # An empty rule allows nothing; its presence turns on default-deny for that
+  # direction (Cilium's documented deny-all form).
+  ingress:
+    - {}
+  egress:
+    - {}

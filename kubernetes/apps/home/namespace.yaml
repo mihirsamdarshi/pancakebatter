@@ -6,4 +6,14 @@ metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
   labels:
-    pod-security.kubernetes.io/enforce: restricted
+    # Home Assistant uses the host network, so that it sees mDNS on VLAN 10
+    # (home-assistant/README.md). Every level below privileged rejects
+    # hostNetwork, so enforce privileged here only. Nothing else stops a
+    # privileged pod here: warn only reaches the client that applies it (Flux's
+    # logs, kubectl), and nobody reads the audit log. So check every new pod in
+    # `home` against restricted by hand; only Home Assistant (and a Matter
+    # server, later) may use the host network. Home Assistant itself runs
+    # non-root, read-only, with no capabilities.
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

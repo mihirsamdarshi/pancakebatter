@@ -16,7 +16,7 @@
 # allow-localhost lets the node's host processes reach every port of a pod on
 # it). A deny wins over every allow, so ingressDeny closes both on 3001:
 # - fromEntities host: the kubelet, host-network pods (Alloy, node-exporter, the
-#   Cilium agent) and any process on the node. Probes are not affected: they
+#   Cilium agent, Home Assistant) and any process on the node. Probes are not affected: they
 #   go to 3000 (the container's `http` port), and the namespace policy still
 #   admits the node there.
 # - the pods of this namespace whose app.kubernetes.io/name is not the app's
