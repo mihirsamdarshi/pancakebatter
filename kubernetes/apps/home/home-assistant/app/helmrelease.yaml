@@ -20,6 +20,10 @@ spec:
     kind: OCIRepository
     name: home-assistant
   interval: 1h
+  # Longer than the startup probe's 10 minutes. With Flux's default of 5m, a
+  # slow first start after an image bump fails the upgrade, and the rollback
+  # starts the older image on data the newer one may already have migrated.
+  timeout: 15m
   values:
     defaultPodOptions:
       hostNetwork: true
@@ -139,9 +143,12 @@ spec:
             scene: !include scenes.yaml
 
             # Envoy (envoy-internal) adds X-Forwarded-For. Home Assistant
-            # answers 400 to a forwarded request from any other address. Its
-            # requests come from an Envoy pod (10.42.0.0/16) or, if Cilium
-            # masquerades them, from a node.
+            # answers 400 to a forwarded request from any other address.
+            # Envoy's requests should come from the Envoy pod (10.42.0.0/16):
+            # Cilium does not masquerade pod traffic to a node in native
+            # routing. The node addresses are a guard until the first deploy
+            # shows the real peer address (kubernetes/apps/home/home-assistant/
+            # README.md in the cluster repo, "Reverse proxy").
             http:
               use_x_forwarded_for: true
               trusted_proxies:
