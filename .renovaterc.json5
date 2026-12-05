@@ -1,8 +1,22 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["github>home-operations/renovate-presets#8.1.0"],
-  schedule: ["every weekend"],
+  // No schedule: an update is raised on any day once it is old enough.
   ignorePaths: ["archive/**"],
+  // Wait 3 days after a release. GHCR, Quay and the other OCI registries give
+  // no release date, and the default "timestamp-required" holds those updates
+  // forever (it held the Flux Operator and External Secrets charts).
+  // "timestamp-optional" raises them at once, without the wait.
+  minimumReleaseAge: "3 days",
+  minimumReleaseAgeBehaviour: "timestamp-optional",
+  // The main ruleset accepts changes only through a squash-merged PR. The
+  // preset's :automergeBranch pushes to main, which the ruleset refuses.
+  automergeType: "pr",
+  automergeStrategy: "squash",
+  // Renovate merges by itself, and only when every check on the PR is green.
+  // GitHub's auto-merge would wait only for the three required checks, not
+  // for the image builds and zizmor, which also run on some PRs.
+  platformAutomerge: false,
   customManagers: [
     {
       // The preset's annotation manager expects `key: value` or `KEY=value`;
@@ -20,16 +34,62 @@
   },
   packageRules: [
     {
+      // The required checks (Flate, Kubernetes, Template) gate the merge, and
+      // Flux rolls out what lands on main. Later rules turn automerge off
+      // again for the packages that need a person.
+      description: "Patch and digest updates are automerged",
+      matchUpdateTypes: ["patch", "digest"],
+      automerge: true,
+    },
+    {
+      // Tailscale ships its regular releases as minor versions (1.104 to 1.106).
+      description: "Tailscale operator minor updates are automerged",
+      matchDatasources: ["helm"],
+      matchPackageNames: ["tailscale-operator"],
+      matchUpdateTypes: ["minor"],
+      automerge: true,
+    },
+    {
+      // Cilium is the cluster network. A Talos or Kubernetes bump only edits
+      // talos/topf.yaml; the nodes still have to be upgraded after it.
+      description: "Cilium, Talos and Kubernetes are never automerged",
+      matchPackageNames: ["/cilium/", "/siderolabs/"],
+      automerge: false,
+    },
+    {
+      // Renovate calls a move to a newer API version (Flux v1beta3 to v1) a
+      // patch. It is a migration: read what changed before merging.
+      description: "Kubernetes API version moves are never automerged",
+      matchDatasources: ["kubernetes-api"],
+      automerge: false,
+    },
+    {
+      // These pins are a bare digest (the app validator requires that for the
+      // share part), so a digest update can be any newer release, not only a
+      // patch. Read the release before merging.
+      description: "cloudflared digest updates are never automerged",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["docker.io/cloudflare/cloudflared"],
+      automerge: false,
+    },
+    {
+      // Pinned to the commit behind a release tag. Renovate would move it to
+      // the newest commit on the default branch; update it by hand as its
+      // gitrepository.yaml explains.
+      description: "local-path-provisioner's commit pin is not tracked",
+      matchDatasources: ["git-refs"],
+      matchPackageNames: ["https://github.com/rancher/local-path-provisioner"],
+      enabled: false,
+    },
+    {
       description: "GitHub Actions Group",
       matchManagers: ["github-actions"],
       groupName: "github-actions",
-      minimumReleaseAge: "3 days",
     },
     {
       description: "Mise Tools Group",
       matchManagers: ["mise"],
       groupName: "mise tools",
-      minimumReleaseAge: "3 days",
     },
     {
       description: "Talos Group",
@@ -39,7 +99,6 @@
         commitMessageTopic: "{{{groupName}}} group",
       },
       minimumGroupSize: 2,
-      minimumReleaseAge: "3 days",
       overrideDatasource: "github-releases",
     },
     {
@@ -50,11 +109,10 @@
       groupName: "flux-operator",
       matchDatasources: ["docker", "github-releases", "github-tags"],
       matchPackageNames: ["/flux-operator/", "/flux-instance/"],
-      // The same delay as the "Mise Tools Group" rule above, which would
-      // otherwise hold only the CLI back: the charts and the CLI must be
-      // proposed together, or the chart PR fails validate-apps.sh until the
-      // CLI update ripens.
-      minimumReleaseAge: "3 days",
+      // The charts are on GHCR, which gives no release date, so they skip the
+      // 3-day wait. The CLI must skip it too, or the charts are proposed
+      // alone and the PR fails validate-apps.sh until the CLI catches up.
+      minimumReleaseAge: "0 days",
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
@@ -72,7 +130,6 @@
         commitMessageTopic: "{{{groupName}}} group",
       },
       minimumGroupSize: 2,
-      minimumReleaseAge: "3 days",
       automerge: false,
     },
     {
@@ -82,7 +139,6 @@
       description: "External Secrets is never automerged",
       matchDatasources: ["docker"],
       matchPackageNames: ["/external-secrets/charts/external-secrets/"],
-      minimumReleaseAge: "3 days",
       automerge: false,
     },
     {
