@@ -59,10 +59,10 @@
   color: "84b6eb"
 - name: broken-links
   color: "7B55D7"
-- name: renovate-quiet
+- name: renovate-watch
   color: "7B55D7"
   description: >-
-    Renovate has done nothing for a week; opened and closed by Renovate Watch
+    Renovate is quiet or its automerge PRs are stuck; opened and closed by Renovate Watch
 - name: question
   color: "cc317c"
 - name: community

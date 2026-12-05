@@ -3,10 +3,13 @@
 name: "Renovate Watch"
 
 # The hosted Renovate app stopped after 2026-09-08 and nothing noticed for
-# three months. Each day this looks at the newest Renovate activity: the last
-# edit of its dashboard issue or its newest PR. When that is older than
-# QUIET_DAYS, it opens (or refreshes) one issue labelled renovate-quiet. When
-# Renovate is active again, it closes that issue.
+# three months. Each day this checks two things:
+#   - quiet: the newest Renovate activity (the last edit of its dashboard
+#     issue, or its newest PR) is older than QUIET_DAYS;
+#   - stuck: an open Renovate PR with automerge on is older than STUCK_DAYS,
+#     so merges fail (a refused merge or a red check).
+# Either one opens (or refreshes) one issue labelled renovate-watch. When both
+# are clear, it closes that issue.
 on:
   workflow_dispatch:
   schedule:
@@ -24,26 +27,25 @@ jobs:
     name: Renovate Watch
     runs-on: ubuntu-latest
     permissions:
-      issues: write # read the dashboard; open, edit and close the renovate-quiet issue
-      pull-requests: read # read the dates of Renovate's PRs
+      issues: write # read the dashboard; open, edit and close the renovate-watch issue
+      pull-requests: read # read Renovate's PRs
     env:
       GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
       GH_REPO: "${{ github.repository }}"
+      RENOVATE_AUTHOR: "renovate[bot]"
       QUIET_DAYS: "7"
+      STUCK_DAYS: "3"
     steps:
       - name: Check Renovate activity
         run: |
           # The PR's creation date, not its last update: merging or closing an
           # old Renovate PR by hand updates it without Renovate running.
-          dashboard=$(gh issue list --author "renovate[bot]" --state open --limit 20 \
+          dashboard=$(gh issue list --author "$RENOVATE_AUTHOR" --state open --limit 20 \
             --json title,updatedAt \
             --jq '[.[] | select(.title | startswith("Renovate Dashboard")) | .updatedAt] | max // ""')
-          last_pr=$(gh pr list --author "renovate[bot]" --state all --limit 1 \
+          last_pr=$(gh pr list --author "$RENOVATE_AUTHOR" --state all --limit 1 \
             --search "sort:created-desc" --json createdAt --jq '.[0].createdAt // ""')
           latest=$(printf '%s\n%s\n' "$dashboard" "$last_pr" | sort | tail -n 1)
-
-          open_issue=$(gh issue list --label renovate-quiet --state open --limit 1 \
-            --json number --jq '.[0].number // ""')
 
           if [ -z "$latest" ]; then
             age_days=9999
@@ -54,29 +56,56 @@ jobs:
           fi
           echo "Newest Renovate activity: $last_seen ($age_days days ago)"
 
-          if [ "$age_days" -lt "$QUIET_DAYS" ]; then
+          # Renovate writes "**Automerge**: Enabled." into the body of a PR it
+          # will merge itself.
+          cutoff=$(date -u -d "-$STUCK_DAYS days" +%Y-%m-%dT%H:%M:%SZ)
+          stuck=$(gh pr list --author "$RENOVATE_AUTHOR" --state open --limit 100 \
+            --json number,title,createdAt,body \
+            --jq "[.[] | select((.body | contains(\"**Automerge**: Enabled.\")) and .createdAt < \"$cutoff\")] | map(\"- #\(.number) \(.title) (opened \(.createdAt))\") | join(\"\n\")")
+          echo "Automerge PRs open for more than $STUCK_DAYS days: ${stuck:-none}"
+
+          open_issue=$(gh issue list --label renovate-watch --state open --limit 1 \
+            --json number --jq '.[0].number // ""')
+
+          if [ "$age_days" -lt "$QUIET_DAYS" ] && [ -z "$stuck" ]; then
             if [ -n "$open_issue" ]; then
               gh issue close "$open_issue" \
-                --comment "Renovate is active again: its newest activity is from $last_seen."
+                --comment "Renovate is active (newest activity $last_seen) and no automerge PR is stuck."
             fi
             exit 0
           fi
 
-          body=$(cat <<EOF
-          Renovate has done nothing on this repository for $age_days days (limit: $QUIET_DAYS).
-          Its newest activity (dashboard issue or PR) is from $last_seen.
+          body="Renovate Watch found a problem. Updates, including security patches for the cluster, stop until it is fixed."
+          if [ "$age_days" -ge "$QUIET_DAYS" ]; then
+            body=$(cat <<EOF
+          $body
 
-          Updates, including security patches for the cluster, stop while Renovate is quiet. Check:
+          ## Renovate is quiet
+
+          Renovate has done nothing for $age_days days (limit: $QUIET_DAYS). Its newest activity (dashboard issue or PR) is from $last_seen. Check:
 
           - The Renovate app's repository access: Settings, Applications, Renovate, Configure.
           - The Mend log: https://developer.mend.io/github/$GH_REPO
           - The Repository Problems section of the Renovate Dashboard issue.
-
-          This issue closes itself when Renovate is active again.
           EOF
-          )
+            )
+          fi
+          if [ -n "$stuck" ]; then
+            body=$(cat <<EOF
+          $body
+
+          ## Automerge PRs are not merging
+
+          These PRs have automerge on but have been open for more than $STUCK_DAYS days. Look for a red check, or a merge that the main ruleset refused (the Mend log shows it).
+
+          $stuck
+          EOF
+            )
+          fi
+          body=$(printf '%s\n\nThis issue closes itself when both checks are clear.\n' "$body")
+
           if [ -n "$open_issue" ]; then
             gh issue edit "$open_issue" --body "$body"
           else
-            gh issue create --title "Renovate has gone quiet" --label renovate-quiet --body "$body"
+            gh issue create --title "Renovate needs attention" --label renovate-watch --body "$body"
           fi

@@ -2,7 +2,13 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["github>home-operations/renovate-presets#8.1.0"],
   // No schedule: an update is raised on any day once it is old enough.
-  ignorePaths: ["archive/**"],
+  // .mise/locks holds files that `mise lock` generates and records by digest
+  // in .mise/mise.lock; an npm edit there would break `mise install --locked`.
+  ignorePaths: ["archive/**", ".mise/locks/**"],
+  // A patch gets its own PR even when a newer minor exists, so it can
+  // automerge while the minor waits for a person. Otherwise Renovate raises
+  // only the minor, and the patch (often the security fix) waits with it.
+  separateMinorPatch: true,
   // Wait 3 days after a release. GHCR, Quay and the other OCI registries give
   // no release date, and the default "timestamp-required" holds those updates
   // forever (it held the Flux Operator and External Secrets charts).
@@ -37,9 +43,35 @@
       // The required checks (Flate, Kubernetes, Template) gate the merge, and
       // Flux rolls out what lands on main. Later rules turn automerge off
       // again for the packages that need a person.
-      description: "Patch and digest updates are automerged",
-      matchUpdateTypes: ["patch", "digest"],
+      description: "Patch updates are automerged",
+      matchUpdateTypes: ["patch"],
       automerge: true,
+    },
+    {
+      // Only the digest of a full version tag (1.2.3@sha256:...): the same
+      // release, re-pushed. A bare digest or a floating tag (latest, 16) can
+      // move to any newer release, so those stay manual. matchCurrentValue is
+      // false when there is no tag.
+      description: "Digest updates of full version tags are automerged",
+      matchUpdateTypes: ["digest"],
+      matchCurrentValue: "/^v?\\d+\\.\\d+\\.\\d+(?:[-+.].*)?$/",
+      automerge: true,
+    },
+    {
+      // For an action pinned to a commit, a digest update means the tag was
+      // moved to another commit, which is how a compromised action arrives.
+      // Its date comes from the commit, which the pusher sets.
+      description: "GitHub Actions digest updates are never automerged",
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["digest"],
+      automerge: false,
+    },
+    {
+      // The preset is someone else's Renovate config: a change to it can
+      // change what automerges here.
+      description: "Renovate preset updates are never automerged",
+      matchManagers: ["renovate-config"],
+      automerge: false,
     },
     {
       // Tailscale ships its regular releases as minor versions (1.104 to 1.106).
@@ -50,9 +82,11 @@
       automerge: true,
     },
     {
-      // Cilium is the cluster network. A Talos or Kubernetes bump only edits
-      // talos/topf.yaml; the nodes still have to be upgraded after it.
-      description: "Cilium, Talos and Kubernetes are never automerged",
+      // Cilium is the cluster network. A Talos or Kubernetes (kubelet) bump
+      // only edits talos/topf.yaml; the nodes still have to be upgraded after
+      // it. The kubectl CLI (kubernetes/kubernetes) is not covered: it runs
+      // only on the workstation.
+      description: "Cilium, Talos and the cluster's Kubernetes version are never automerged",
       matchPackageNames: ["/cilium/", "/siderolabs/"],
       automerge: false,
     },
