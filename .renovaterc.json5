@@ -13,6 +13,10 @@
   // preset's :automergeBranch pushes to main, which the ruleset refuses.
   automergeType: "pr",
   automergeStrategy: "squash",
+  // Renovate merges by itself, and only when every check on the PR is green.
+  // GitHub's auto-merge would wait only for the three required checks, not
+  // for the image builds and zizmor, which also run on some PRs.
+  platformAutomerge: false,
   customManagers: [
     {
       // The preset's annotation manager expects `key: value` or `KEY=value`;
@@ -50,6 +54,13 @@
       // talos/topf.yaml; the nodes still have to be upgraded after it.
       description: "Cilium, Talos and Kubernetes are never automerged",
       matchPackageNames: ["/cilium/", "/siderolabs/"],
+      automerge: false,
+    },
+    {
+      // Renovate calls a move to a newer API version (Flux v1beta3 to v1) a
+      // patch. It is a migration: read what changed before merging.
+      description: "Kubernetes API version moves are never automerged",
+      matchDatasources: ["kubernetes-api"],
       automerge: false,
     },
     {
