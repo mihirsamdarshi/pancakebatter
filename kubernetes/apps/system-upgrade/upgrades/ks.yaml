@@ -1,0 +1,23 @@
+---
+# The upgrade objects need tuppr's CRDs and its validating webhook, so they
+# are a separate Kustomization that waits for tuppr.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tuppr-upgrades
+spec:
+  dependsOn:
+    - name: tuppr
+  interval: 1h
+  path: ./kubernetes/apps/system-upgrade/upgrades/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: system-upgrade
+  timeout: 5m
+  # No wait: an upgrade object is not Ready while its upgrade runs (up to 30
+  # minutes per node), which would time this Kustomization out on every real
+  # upgrade. tuppr's own alerts report a failed or stuck upgrade.
+  wait: false

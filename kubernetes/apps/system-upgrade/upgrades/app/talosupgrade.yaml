@@ -1,0 +1,32 @@
+---
+# tuppr upgrades Talos on every node to this version, one control-plane node
+# at a time. Each node keeps its own Image Factory schematic (talos-01 has the
+# NVIDIA one): tuppr reads the installer.image that topf stored on the node
+# and changes only the version tag.
+#
+# Renovate bumps this in the talos group, in one PR with talosVersion in
+# talos/topf.yaml and terraform/variables.tf, and never automerges it. Keep
+# this and talosVersion equal: after an upgrade tuppr writes the new
+# installer.image to each node, and `just talos apply` with an older
+# talosVersion would set it back. Do not run `just talos upgrade` while tuppr
+# owns upgrades.
+#
+# Before merging a minor bump (v1.14 to v1.15), read the Talos release notes:
+# tuppr upgrades to exactly this version and does not enforce Talos's
+# upgrade path.
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: TalosUpgrade
+metadata:
+  name: cluster
+spec:
+  talos:
+    # renovate: datasource=github-releases depName=siderolabs/talos
+    version: v1.14.4
+  healthChecks:
+    - apiVersion: v1
+      kind: Node
+      expr: status.conditions.filter(c, c.type == "Ready").all(c, c.status == "True")
+      description: every node is Ready
+  policy:
+    # Per node, including the wait for the node to come back Ready.
+    timeout: 30m
