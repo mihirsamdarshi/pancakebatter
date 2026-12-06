@@ -20,6 +20,7 @@ spec:
     namespace: flux-system
   targetNamespace: system-upgrade
   timeout: 5m
-  # tuppr-upgrades waits for this, so the CRDs and the validating webhook
-  # (failurePolicy: Fail) are up before a TalosUpgrade is applied.
+  # tuppr-talos-upgrade and tuppr-kubernetes-upgrade wait for this, so the
+  # CRDs and the validating webhook (failurePolicy: Fail) are up before an
+  # upgrade object is applied.
   wait: true

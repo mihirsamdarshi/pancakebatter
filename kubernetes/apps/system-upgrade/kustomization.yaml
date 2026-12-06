@@ -7,4 +7,5 @@ namespace: system-upgrade
 resources:
   - ./namespace.yaml
   - ./tuppr/ks.yaml
-  - ./upgrades/ks.yaml
+  - ./talos-upgrade/ks.yaml
+  - ./kubernetes-upgrade/ks.yaml

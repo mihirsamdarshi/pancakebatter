@@ -1,8 +1,8 @@
 ---
 # tuppr: upgrades Talos and Kubernetes from the TalosUpgrade and
-# KubernetesUpgrade objects in ../../upgrades. It drains, upgrades, reboots
-# and checks one control-plane node at a time, and never upgrades the node it
-# runs its talosctl Job on.
+# KubernetesUpgrade objects in ../../talos-upgrade and ../../kubernetes-upgrade.
+# It drains, upgrades, reboots and checks one control-plane node at a time,
+# and never runs its talosctl Job on the node it upgrades.
 #
 # The chart creates a talos.dev ServiceAccount (tuppr-talosconfig, role
 # os:admin). Talos turns it into a Secret only after the
@@ -33,8 +33,8 @@ spec:
         memory: 256Mi
     rbac:
       # The default lets the controller read every resource in the cluster,
-      # Secrets included, for health checks. The checks in ../../upgrades read
-      # only Nodes. Add a kind here when a check needs it.
+      # Secrets included, for health checks. The checks in the upgrade objects
+      # read only Nodes. Add a kind here when a check needs it.
       healthCheckRules:
         - apiGroups: [""]
           resources: ["nodes"]
@@ -42,7 +42,10 @@ spec:
     monitoring:
       # Prometheus selects every ServiceMonitor and PrometheusRule
       # cluster-wide. The chart's rules alert on a failed or stuck upgrade and
-      # on a missing controller; Alertmanager sends them to Discord.
+      # on a missing controller; prometheusrule.yaml adds a Pending run and
+      # Flux failures here. Alertmanager sends them to Discord. Prometheus and
+      # Alertmanager run only on talos-02, so nothing alerts while talos-02
+      # itself is upgraded: watch that turn by hand.
       serviceMonitor:
         enabled: true
       prometheusRule:

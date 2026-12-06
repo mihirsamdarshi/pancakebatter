@@ -2,18 +2,20 @@
 # tuppr upgrades Talos on every node to this version, one control-plane node
 # at a time. Each node keeps its own Image Factory schematic (talos-01 has the
 # NVIDIA one): tuppr reads the installer.image that topf stored on the node
-# and changes only the version tag.
+# and changes only the version tag. If a node's running schematic does not
+# match that image, tuppr refuses the node (alert TupprUpgradeNotProgressing).
 #
 # Renovate bumps this in the talos group, in one PR with talosVersion in
 # talos/topf.yaml and terraform/variables.tf, and never automerges it. Keep
 # this and talosVersion equal: after an upgrade tuppr writes the new
 # installer.image to each node, and `just talos apply` with an older
 # talosVersion would set it back. Do not run `just talos upgrade` while tuppr
-# owns upgrades.
+# owns upgrades (see talos/README.md).
 #
-# Before merging a minor bump (v1.14 to v1.15), read the Talos release notes:
-# tuppr upgrades to exactly this version and does not enforce Talos's
-# upgrade path.
+# tuppr moves nodes to exactly this version, also downward: reverting a bump
+# after it has rolled out downgrades every node. Its webhook rejects an
+# unsupported upgrade path only for versions in its own tables, so before a
+# minor bump (v1.14 to v1.15) read the Talos release notes.
 apiVersion: tuppr.home-operations.com/v1alpha1
 kind: TalosUpgrade
 metadata:
@@ -28,5 +30,13 @@ spec:
       expr: status.conditions.filter(c, c.type == "Ready").all(c, c.status == "True")
       description: every node is Ready
   policy:
+    # tuppr cordons and drains the node itself, through the in-cluster API
+    # (allowed by the network policy), before the installer runs, and passes
+    # --drain=false to talosctl. talosctl's own drain would reach the API
+    # server through the cluster endpoint, the VIP 192.168.10.100, which the
+    # network policy does not allow, and only after it had already written the
+    # new Talos to disk. A failed drain here rolls the cordon back with nothing
+    # installed.
+    waitForVolumeDetach: true
     # Per node, including the wait for the node to come back Ready.
     timeout: 30m

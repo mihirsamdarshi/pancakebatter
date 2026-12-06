@@ -1,0 +1,27 @@
+---
+# The TalosUpgrade needs tuppr's CRDs and its validating webhook, so it waits
+# for tuppr. It is separate from the KubernetesUpgrade: the webhook rejects a
+# change it cannot accept (an unsupported upgrade path, or any edit while a
+# node is being upgraded), and Flux would then hold back every object in the
+# same Kustomization.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tuppr-talos-upgrade
+spec:
+  dependsOn:
+    - name: tuppr
+  interval: 1h
+  # A bump merged during a running upgrade is rejected until the run ends.
+  retryInterval: 10m
+  path: ./kubernetes/apps/system-upgrade/talos-upgrade/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: system-upgrade
+  timeout: 5m
+  # No wait: the object is not Ready only when a run Failed, which tuppr's
+  # own alerts report. Waiting would add a second alert for it.
+  wait: false

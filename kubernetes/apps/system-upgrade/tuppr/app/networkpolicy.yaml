@@ -34,8 +34,7 @@ spec:
             - port: "8081"
               protocol: TCP
   egress:
-    # Cluster DNS. The Kubernetes upgrade Job reaches the API server by name
-    # (kubernetes.default.svc.cluster.local).
+    # Cluster DNS, for the controller's registry check (factory.talos.dev).
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
@@ -46,7 +45,13 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    # The API server (same rule as external-secrets).
+    # The API server (same rule as external-secrets). The controller, and the
+    # Kubernetes upgrade Job, which tuppr points at the API server's ClusterIP
+    # (KUBERNETES_SERVICE_HOST). Nothing here may use the cluster endpoint, the
+    # VIP 192.168.10.100: no rule allows it (on nodes that do not hold it,
+    # Cilium most likely sees it as world). So the TalosUpgrade sets
+    # waitForVolumeDetach, which makes tuppr drain the node itself instead of
+    # talosctl (whose drain uses the VIP).
     - toEntities:
         - kube-apiserver
       toPorts:
