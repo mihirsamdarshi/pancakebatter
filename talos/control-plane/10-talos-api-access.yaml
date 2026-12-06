@@ -1,0 +1,11 @@
+# tuppr (kubernetes/apps/system-upgrade) upgrades Talos and Kubernetes
+# through the Talos API. Its chart creates a talos.dev ServiceAccount with the
+# os:admin role in system-upgrade; this document lets Talos grant that role to
+# pods in that namespace only. Talos allows it only on control-plane machines,
+# which all three nodes are. Apply it to every node before Flux installs tuppr.
+apiVersion: v1alpha1
+kind: KubeTalosAPIAccessConfig
+allowedRoles:
+  - os:admin
+allowedKubernetesNamespaces:
+  - system-upgrade

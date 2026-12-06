@@ -1,0 +1,90 @@
+---
+# Selecting every pod in system-upgrade turns on default-deny in both
+# directions; the rules below add up. Two kinds of pod run here: the tuppr
+# controller, and the talosctl Jobs it starts for each upgrade.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tuppr
+spec:
+  endpointSelector: {}
+  ingress:
+    # Kubelet probes (/healthz and /readyz on 8081) come from the node.
+    - fromEntities:
+        - host
+    # The API server calls the validating webhook (container port 9443). All
+    # three nodes run an API server, so a call from another node arrives as
+    # remote-node. The webhook has failurePolicy: Fail, so a missing rule here
+    # blocks every TalosUpgrade and KubernetesUpgrade apply.
+    - fromEntities:
+        - host
+        - kube-apiserver
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    # Prometheus scrapes the controller (same selector as external-secrets).
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+  egress:
+    # Cluster DNS, for the controller's registry check (factory.talos.dev).
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # The API server (same rule as external-secrets). The controller, and the
+    # Kubernetes upgrade Job, which tuppr points at the API server's ClusterIP
+    # (KUBERNETES_SERVICE_HOST). Nothing here may use the cluster endpoint, the
+    # VIP 192.168.10.100: no rule allows it (on nodes that do not hold it,
+    # Cilium most likely sees it as world). So the TalosUpgrade sets
+    # waitForVolumeDetach, which makes tuppr drain the node itself instead of
+    # talosctl (whose drain uses the VIP).
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # The Talos API (apid) on each node: the controller reads node versions
+    # and install images, and the talosctl Jobs run the upgrades. Node
+    # addresses are the host and remote-node entities; they also carry the
+    # kube-apiserver label here, since every node runs an API server.
+    - toEntities:
+        - host
+        - kube-apiserver
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "50000"
+              protocol: TCP
+    # Before an upgrade the controller checks that the target installer image
+    # exists (a registry HEAD request to factory.talos.dev). Public addresses
+    # only; the CIDR rule is the external-secrets pattern.
+    - toCIDRSet:
+        - cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8 # RFC 1918
+            - 172.16.0.0/12 # RFC 1918
+            - 192.168.0.0/16 # RFC 1918: the LAN and VLAN 10
+            - 100.64.0.0/10 # CGNAT: Tailscale
+            - 169.254.0.0/16 # link-local
+            - 192.0.0.0/24 # IETF protocol assignments
+            - 198.18.0.0/15 # benchmarking
+            - 224.0.0.0/3 # multicast and reserved
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

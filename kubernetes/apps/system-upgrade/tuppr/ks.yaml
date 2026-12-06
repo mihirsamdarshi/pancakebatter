@@ -1,0 +1,26 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tuppr
+spec:
+  # The CiliumNetworkPolicy needs the Cilium CRDs. The ServiceMonitor and the
+  # PrometheusRule need the Prometheus Operator CRDs.
+  dependsOn:
+    - name: cilium
+      namespace: kube-system
+    - name: kube-prometheus-stack
+      namespace: observability
+  interval: 1h
+  path: ./kubernetes/apps/system-upgrade/tuppr/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: system-upgrade
+  timeout: 5m
+  # tuppr-talos-upgrade and tuppr-kubernetes-upgrade wait for this, so the
+  # CRDs and the validating webhook (failurePolicy: Fail) are up before an
+  # upgrade object is applied.
+  wait: true
