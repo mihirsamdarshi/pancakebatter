@@ -91,6 +91,15 @@
       automerge: false,
     },
     {
+      // If one of these breaks, Git cannot deliver the fix: Flux is what
+      // applies a revert, source-controller needs cluster DNS to reach GitHub,
+      // and tuppr holds os:admin on every node and reboots them (a regression
+      // like the one 0.5.13 fixed upgraded control-plane nodes together).
+      description: "Flux Operator/Instance, CoreDNS and tuppr are never automerged",
+      matchPackageNames: ["/flux-operator/", "/flux-instance/", "/coredns/", "/charts/tuppr/"],
+      automerge: false,
+    },
+    {
       // Renovate calls a move to a newer API version (Flux v1beta3 to v1) a
       // patch. It is a migration: read what changed before merging.
       description: "Kubernetes API version moves are never automerged",
