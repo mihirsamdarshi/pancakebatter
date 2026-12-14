@@ -6,6 +6,9 @@ kind: Kustomization
 metadata:
   name: tailscale-operator
 spec:
+  dependsOn:
+    - name: external-secrets-stores
+      namespace: external-secrets
   interval: 1h
   path: ./kubernetes/apps/network/tailscale/tailscale-operator/app
   prune: true
