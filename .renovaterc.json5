@@ -1,6 +1,6 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  extends: ["github>home-operations/renovate-presets#8.1.0"],
+  extends: ["github>home-operations/renovate-presets#12.0.0"],
   // No schedule: an update is raised on any day once it is old enough.
   // .mise/locks holds files that `mise lock` generates and records by digest
   // in .mise/mise.lock; an npm edit there would break `mise install --locked`.
