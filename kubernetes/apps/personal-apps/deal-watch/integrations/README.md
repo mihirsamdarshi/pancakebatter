@@ -7,7 +7,8 @@ in `integrations/deal-watch/`. The dashboard itself is a platform app; see
 The worker runs outside the credential-free app platform, in its own Namespace
 `deal-watch-integrations`. It mounts the Discord webhook and the watch policy
 from the SOPS-encrypted `app/credentials.sops.yaml`, and pulls its image with
-the SOPS-encrypted read-only GHCR credential in `app/registry.sops.yaml`. The
+`apps-ghcr`, the copy of `flux-system/ghcr-apps-read` that the app platform's
+`apps-pull` ResourceSet puts in this namespace. The
 Flux Kustomization `deal-watch-integrations` lives in `flux-system`. No copy of
 `cluster-secrets` is added to the worker namespace.
 
