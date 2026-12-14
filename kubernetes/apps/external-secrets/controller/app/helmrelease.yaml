@@ -36,12 +36,14 @@ spec:
     # The chart defaults already meet the restricted profile (runAsNonRoot,
     # drop ALL, RuntimeDefault seccomp, read-only root filesystem, no privilege
     # escalation) for all three pods, so no securityContext is set here.
+    # 2.15.0 was OOMKilled at 256Mi right after its controllers started; 2.14.0
+    # ran within it.
     resources:
       requests:
         cpu: 50m
         memory: 128Mi
       limits:
-        memory: 256Mi
+        memory: 512Mi
     webhook:
       resources:
         requests:
