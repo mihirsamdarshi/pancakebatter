@@ -1,0 +1,29 @@
+---
+# Readable stand-ins for SOPS-encrypted Secrets, for the Flate CI job only
+# (flate --supply). Flate treats SOPS-encrypted values as unreadable, and some
+# renders need them. Nothing here reaches the cluster, and the values are not
+# real. Add a document when a render fails with "is SOPS-encrypted and
+# unreadable", or with a schema error from an empty substitution.
+
+# The app platform's ResourceSets read the pull credential. An empty Docker
+# config is enough: offline, the tag providers contribute no inputs anyway.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ghcr-apps-read
+  namespace: flux-system
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: '{"auths":{}}'
+---
+# The postBuild substitutions of the Flux Kustomizations in `home`. The
+# homepage-family chart requires its route hostname to be a string.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-secrets
+  namespace: home
+stringData:
+  SECRET_DOMAIN: example.com
+  SECRET_DOMAIN_LOCAL: example.internal
+  SECRET_FAMILY_DOMAIN: family.example.com

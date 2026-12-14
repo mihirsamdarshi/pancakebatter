@@ -33,6 +33,7 @@ jobs:
           patterns: |-
             kubernetes/**/*
             .github/workflows/flate.yaml
+            .github/flate/*
             .github/actions/changed-files/*
 
   flate:
@@ -52,10 +53,11 @@ jobs:
 
       - name: Run Flate
         id: flate
-        # CI cannot decrypt SOPS auth values for private app artifacts. Since
-        # v0.7.0 Flate treats SOPS-encrypted values as unreadable by itself, so
-        # the old --allow-missing-secrets flag is gone. The separate Kubernetes
-        # gate still validates manifest schemas and exact OCI source references.
+        # CI cannot decrypt SOPS values. Since v0.7.0 Flate treats them as
+        # unreadable (the old --allow-missing-secrets flag is gone), and a
+        # render that needs one fails. .github/flate/supply.yaml gives those
+        # renders readable stand-ins. The separate Kubernetes gate still
+        # validates manifest schemas and exact OCI source references.
         #
         # Full mode on purpose. The install action writes FLATE_BASE (the
         # default branch) to $GITHUB_ENV, which switches Flate to changed-only
@@ -65,7 +67,7 @@ jobs:
         # "blocked by ... (not found)". A full run takes about a second here.
         # Found with v0.6.5; full mode stays for v0.8.2 without a recheck.
         # env -u removes the variable for this command, whatever the action set.
-        run: env -u FLATE_BASE flate test all -p ./kubernetes/flux/cluster
+        run: env -u FLATE_BASE flate test all -p ./kubernetes/flux/cluster --supply ./.github/flate/supply.yaml
 
   # The required status check. always(): a cancelled run must not leave the
   # gate skipped, which GitHub would count as passing. It fails when the
