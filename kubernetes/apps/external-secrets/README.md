@@ -6,18 +6,20 @@ lists the ones still to move.
 
 ## Stores and vaults
 
-| ClusterSecretStore | 1Password vault | Service account (read-only) | Namespaces                     |
-| ------------------ | --------------- | --------------------------- | ------------------------------ |
-| `homelab`          | Homelab         | ESO Homelab                 | platform and media namespaces  |
-| `homelab-apps`     | Homelab Apps    | ESO Homelab Apps            | personal-app namespaces        |
+| ClusterSecretStore | 1Password vault | Service account (read-only) | Namespaces                    | Flux Kustomization             |
+| ------------------ | --------------- | --------------------------- | ----------------------------- | ------------------------------ |
+| `homelab`          | Homelab         | ESO Homelab                 | platform and media namespaces | `external-secrets-stores`      |
+| `homelab-apps`     | Homelab Apps    | ESO Homelab Apps            | personal-app namespaces       | `external-secrets-stores-apps` |
 
 - A store can read every item in its vault. Any namespace that the store
   allows can read all of them, through an ExternalSecret merged from Git. Put
   an item only in the vault of the namespaces that need it. Add a namespace to
   a store only in a reviewed PR.
+- Each store has its own Flux Kustomization (`wait: true`), so a broken token
+  of one never blocks the apps that wait for the other.
 - Each service account token is the one Secret that stays in SOPS here
-  (`stores/app/*.sops.yaml`). Its item lives in the Private vault, which the
-  service accounts cannot read. Regenerate the file with
+  (`stores/app/` and `stores-apps/app/`). Its item lives in the Private vault,
+  which the service accounts cannot read. Regenerate the file with
   `just external-secrets token-secret` (store `homelab`) or
   `just external-secrets token-secret homelab-apps`.
 - Also in SOPS for good: `cluster-secrets` (Flux substitutes it before ESO can
@@ -46,8 +48,9 @@ lists the ones still to move.
   reach the Secret. Everything else is `Periodic` with `refreshInterval: 24h`.
 - Keep the Secret's type and labels through `target.template` (for example
   `type: kubernetes.io/dockerconfigjson`, `reconcile.fluxcd.io/watch: Enabled`).
-- The Flux Kustomization that applies an ExternalSecret has
-  `dependsOn: external-secrets-stores` (namespace `external-secrets`). Never
+- The Flux Kustomization that applies an ExternalSecret depends on its
+  store's Kustomization (namespace `external-secrets`):
+  `external-secrets-stores` or `external-secrets-stores-apps`. Never
   put an ExternalSecret in a Kustomization that ESO itself waits for
   (`cilium`, `kube-prometheus-stack`, `local-path-provisioner`,
   `external-secrets`): at a rebuild neither would ever become Ready. Such a
