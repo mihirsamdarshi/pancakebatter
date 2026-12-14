@@ -1,0 +1,25 @@
+---
+# Readable stand-ins for SOPS-encrypted Secrets, for the Flate CI job only
+# (flate --supply). Flate treats SOPS-encrypted values as unreadable, and
+# --allow-missing-kinds Secret lets most renders go on without them. Some
+# renders still need a value, for example a chart whose schema requires a
+# string where a substitution would leave nothing. Nothing here reaches the
+# cluster, and the values are not real. Add a document when a render fails
+# with a schema error from an empty substitution.
+#
+# Do not add the app platform's pull credential (flux-system/ghcr-apps-read):
+# with a stand-in login, Flate tries it against ghcr.io and the ResourceSets
+# fail ("machine credential acquisition failed"). Without one, they render
+# with a warning.
+
+# The postBuild substitutions of the Flux Kustomizations in `home`. The
+# homepage-family chart requires its route hostname to be a string.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-secrets
+  namespace: home
+stringData:
+  SECRET_DOMAIN: example.com
+  SECRET_DOMAIN_LOCAL: example.internal
+  SECRET_FAMILY_DOMAIN: family.example.com

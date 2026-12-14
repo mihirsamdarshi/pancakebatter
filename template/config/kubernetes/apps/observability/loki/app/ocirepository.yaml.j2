@@ -9,8 +9,8 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    # 19.0.x on purpose: chart 20.0 removes the MinIO subchart and rejects
-    # unknown top-level values (the `minio` key below). Move to 20.x in a
-    # separate change. Chart and app image (3.7.9) are at least 14 days old.
-    tag: 19.0.3
+    # Since chart 20.0 the values schema rejects unknown top-level keys: a
+    # key the chart does not have (such as the old bloomCompactor) fails the
+    # render.
+    tag: 22.0.1
   url: oci://ghcr.io/grafana-community/helm-charts/loki
