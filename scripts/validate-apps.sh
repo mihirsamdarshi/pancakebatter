@@ -279,8 +279,8 @@ check_structure() {
         esac
         [[ "$name" != kustomization.yaml ]] || continue
         case "$name" in
-            alert.yaml) expected="notification.toolkit.fluxcd.io/v1beta3 Alert/apps" ;;
-            provider.yaml) expected="notification.toolkit.fluxcd.io/v1beta3 Provider/discord" ;;
+            alert.yaml) expected="notification.toolkit.fluxcd.io/v1 Alert/apps" ;;
+            provider.yaml) expected="notification.toolkit.fluxcd.io/v1 Provider/discord" ;;
             resourceset.yaml) expected="fluxcd.controlplane.io/v1 ResourceSet/apps" ;;
             resourceset-pull.yaml) expected="fluxcd.controlplane.io/v1 ResourceSet/apps-pull" ;;
             discord-webhook.sops.yaml) expected="v1 Secret/discord-webhook" ;;
