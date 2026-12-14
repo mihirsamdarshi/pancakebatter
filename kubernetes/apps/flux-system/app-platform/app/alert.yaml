@@ -11,7 +11,7 @@
 # Orphan), is for the Alertmanager rules (observability/kube-prometheus-stack).
 # `Recreate` has already removed the old pod when a bad release fails, so this
 # alert is the main signal.
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: apps
