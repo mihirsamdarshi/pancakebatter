@@ -97,7 +97,8 @@ Each Secret keeps its name, so no workload changes and no pod restarts.
    `kustomize.toolkit.fluxcd.io/prune: disabled` on the SOPS Secret.
 3. **Gate** (owner): `just external-secrets gate` compares each live Secret
    with its `-1p` copy and prints MATCH, DIFF or PENDING per Secret. Only
-   MATCH may move on.
+   MATCH may move on. `gate yes <PR>` waits until no copy is PENDING and posts
+   the result (Secret names and verdicts only) as a comment on that PR.
 4. **Switch**: a PR deletes the SOPS file and the `-1p` ExternalSecret, and
    adds the ExternalSecret `<name>` (Orphan). Flux leaves the Secret in place
    because of the annotation; ESO takes it over and writes the same values.
