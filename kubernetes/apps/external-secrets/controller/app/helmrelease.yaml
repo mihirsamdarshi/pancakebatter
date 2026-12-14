@@ -1,6 +1,6 @@
 ---
-# External Secrets Operator: the controller only. There is no store and no
-# ExternalSecret yet; both ship in later PRs.
+# External Secrets Operator: the controller. The stores are in ../../stores;
+# the ExternalSecrets live next to the apps that use them.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -56,15 +56,17 @@ spec:
           memory: 64Mi
         limits:
           memory: 128Mi
-    # The controller's metrics (externalsecret_*) are scraped through a Service
-    # and a ServiceMonitor; Prometheus selects every ServiceMonitor cluster-wide.
+    # The controller's metrics (externalsecret_*, clustersecretstore_*) are
+    # scraped through a Service and a ServiceMonitor; Prometheus selects every
+    # ServiceMonitor cluster-wide.
     metrics:
       service:
         enabled: true
     serviceMonitor:
       enabled: true
       # The metrics carry their own namespace and name labels (the
-      # ExternalSecret's). Without honorLabels Prometheus renames them to
+      # ExternalSecret's; a ClusterSecretStore's namespace is empty). Without
+      # honorLabels Prometheus renames them to
       # exported_namespace and the alert would name external-secrets. The
       # auto-generated `up` series is not affected (it keeps the target's
       # namespace).
