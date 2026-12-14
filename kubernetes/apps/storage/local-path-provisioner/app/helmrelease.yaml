@@ -14,7 +14,7 @@ spec:
   values:
     helperImage:
       repository: docker.io/library/busybox
-      tag: 1.37.0
+      tag: 1.38.0
     storageClass:
       # Node-local, not replicated: for data that can be lost with a node
       # (metrics, logs). Not the default class, so each PVC opts in; Rook
