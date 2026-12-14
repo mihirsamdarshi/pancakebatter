@@ -38,7 +38,7 @@ variable "talos_version" {
   description = "Talos version for installer images. Renovate bumps this with the topf/talosctl group."
   type        = string
   # renovate: datasource=github-releases depName=siderolabs/talos
-  default = "v1.14.4"
+  default = "v1.14.8"
 }
 
 variable "talos_schematics" {
