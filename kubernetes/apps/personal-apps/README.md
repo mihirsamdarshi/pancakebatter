@@ -22,9 +22,10 @@ app. There are two ways to run one:
   neighbours.
 - **Deal Watch worker** (`deal-watch/integrations/`): the integration worker
   for the Deal Watch platform app. Its code is `integrations/deal-watch/` in
-  this repo. It holds credentials (the Discord webhook, the watch policy and a
-  GHCR pull credential, all SOPS-encrypted), so it runs outside the platform in
-  its own Namespace `deal-watch-integrations`. Its Flux Kustomization
+  this repo. It holds credentials (the Discord webhook and the watch policy,
+  both SOPS-encrypted), so it runs outside the platform in its own Namespace
+  `deal-watch-integrations`. It pulls its image with `apps-ghcr`, the copy the
+  platform's `apps-pull` makes. Its Flux Kustomization
   `deal-watch-integrations` stays in `flux-system` and is listed on its own in
   `personal-apps/kustomization.yaml`, so the dashboard's `namespace: deal-watch`
   does not apply to it. It calls the dashboard directly on its Service, never
@@ -33,9 +34,10 @@ app. There are two ways to run one:
 - **Claude API proxy** (`claude-proxy/`): holds the Anthropic API key and caps
   daily spend for platform apps that run a Claude agent (`egress:
   claude-proxy`). Its code is `integrations/claude-proxy/` in this repo. It
-  holds credentials (the API key and a GHCR pull credential, both
-  SOPS-encrypted), so it runs outside the platform in its own Namespace
-  `claude-proxy`. Its Flux Kustomization `claude-proxy` stays in `flux-system`
+  holds a credential (the API key, SOPS-encrypted), so it runs outside the
+  platform in its own Namespace `claude-proxy`. It pulls its image with
+  `apps-ghcr`, the copy the platform's `apps-pull` makes. Its Flux
+  Kustomization `claude-proxy` stays in `flux-system`
   and is listed in `personal-apps/kustomization.yaml`.
 - **share-admin** (`share-admin/`): edits the guest list of the reports share
   and holds the Cloudflare API token for it. Its code is

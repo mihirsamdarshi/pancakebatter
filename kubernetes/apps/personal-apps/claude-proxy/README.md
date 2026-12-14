@@ -3,8 +3,8 @@
 **Activation proposal.** Do not merge or apply before complete validation,
 independent review and owner approval. This folder is not ready to merge yet:
 
-- `app/kustomization.yaml` lists two SOPS files that the owner creates
-  (steps 2 and 3 below). Until they exist, `scripts/validate-kubernetes.sh`
+- `app/kustomization.yaml` lists a SOPS file that the owner creates
+  (step 2 below). Until it exists, `scripts/validate-kubernetes.sh`
   fails at `kustomize build` and Flux cannot build the app.
 - `app/deployment.yaml` pins a **placeholder digest** (all zeros). The image
   does not exist until the workflow publishes it from main (step 1).
