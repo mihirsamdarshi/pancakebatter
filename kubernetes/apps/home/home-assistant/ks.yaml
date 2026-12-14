@@ -1,0 +1,38 @@
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-assistant
+spec:
+  dependsOn:
+    - name: local-path-provisioner
+      namespace: storage
+    - name: volsync
+      namespace: volsync-system
+  interval: 1h
+  path: ./kubernetes/apps/home/home-assistant/app
+  postBuild:
+    substitute:
+      # Unique across the cluster: it names the VolSync PV (cluster-scoped) and
+      # the restic repository directory on the TrueNAS share.
+      APP: home-assistant
+      # The chart's only PVC, so it is named after the release.
+      VOLSYNC_CLAIM: home-assistant
+      VOLSYNC_NAMESPACE: home
+      VOLSYNC_SCHEDULE: "15 14 * * *"
+      # Home Assistant runs as 568:568, the components' default, so APP_UID
+      # and APP_GID are not set.
+      # The recorder keeps history in SQLite (WAL mode), so the backup reads
+      # the export, not the live files.
+      SQLITE_DBS: home-assistant_v2.db
+      SQLITE_SCHEDULE: "5 14 * * *"
+    substituteFrom:
+      - name: cluster-secrets
+        kind: Secret
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: home
+  wait: false

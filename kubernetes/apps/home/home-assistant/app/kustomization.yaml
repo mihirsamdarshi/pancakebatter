@@ -1,0 +1,30 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+components:
+  - ../../../../components/volsync
+  - ../../../../components/sqlite-export
+
+resources:
+  - ./ciliumnetworkpolicy.yaml
+  - ./helmrelease.yaml
+  - ./ocirepository.yaml
+
+patches:
+  # Pin the backup mover to Home Assistant's node even before Home Assistant
+  # runs, so the first backup cannot bind the new volume on another node.
+  - target:
+      kind: ReplicationSource
+    patch: |-
+      - op: add
+        path: /spec/restic/moverAffinity
+        value:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values:
+                        - talos-03
