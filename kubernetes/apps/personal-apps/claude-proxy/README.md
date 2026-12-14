@@ -22,7 +22,8 @@ One restricted namespace, `claude-proxy`, outside the personal app platform:
 - a ClusterIP Service `claude-proxy` on port 3000, with no route or gateway;
 - the API key from the Secret `claude-proxy-credentials` (key
   `anthropic-api-key`), mounted read-only at `/run/credentials`, mode 0440;
-- a pull Secret `claude-proxy-registry` with a read-only GHCR credential;
+- image pulls through `apps-ghcr`, the copy of `flux-system/ghcr-apps-read`
+  that the app platform's `apps-pull` ResourceSet puts in this namespace;
 - a CiliumNetworkPolicy. Ingress: port 3000 from the app pods of the reports,
   job-tracker and fantasy platform apps only (label `app.kubernetes.io/name: <app>` in
   the namespace of the same name, not their scheduled jobs, export jobs or
@@ -97,42 +98,16 @@ sops decrypt kubernetes/apps/personal-apps/claude-proxy/app/credentials.sops.yam
 # the key's length, not 0
 ```
 
-### 3. `app/registry.sops.yaml` (read-only GHCR pull credential)
-
-This is a copy of `personal-apps/deal-watch/integrations/app/registry.sops.yaml` with only
-`metadata.name` and `metadata.namespace` changed. It pulls from the same
-`ghcr.io/<owner>/<homelab-repo>/*` packages. The repo's sops rule sets
-`mac_only_encrypted`, so the MAC covers the encrypted value only and the
-copy decrypts without re-encryption. To make it again (no plaintext involved):
+### 3. Validate
 
 ```sh
-yq '.metadata.name = "claude-proxy-registry" | .metadata.namespace = "claude-proxy"' \
-  kubernetes/apps/personal-apps/deal-watch/integrations/app/registry.sops.yaml \
-  > kubernetes/apps/personal-apps/claude-proxy/app/registry.sops.yaml
-```
-
-When the deal-watch token is rotated, copy it again. To give the proxy its own
-token instead, use the `kubectl create secret docker-registry` pipeline from
-`personal-apps/README.md` ("Creating ghcr-apps-read") with this file's name and
-namespace.
-
-Check the shape only:
-
-```sh
-sops decrypt kubernetes/apps/personal-apps/claude-proxy/app/registry.sops.yaml | yq '.type'
-# kubernetes.io/dockerconfigjson
-```
-
-### 4. Validate
-
-```sh
-git status --short kubernetes/apps/personal-apps/claude-proxy   # the two .sops.yaml files, no .tmp file
+git status --short kubernetes/apps/personal-apps/claude-proxy   # the .sops.yaml file, no .tmp file
 bash scripts/validate-kubernetes.sh
 ```
 
-It passes only when both SOPS files exist.
+It passes only when the SOPS file exists.
 
-### 5. Let the reports, job-tracker and fantasy apps reach the proxy
+### 4. Let the reports, job-tracker and fantasy apps reach the proxy
 
 This policy admits only the app pods of three platform apps, reports,
 job-tracker and fantasy: the label `app.kubernetes.io/name: <app>` that the platform's base

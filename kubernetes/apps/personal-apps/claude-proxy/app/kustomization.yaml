@@ -7,5 +7,4 @@ resources:
   - ./service.yaml
   - ./networkpolicy.yaml
   # Created and encrypted by the owner; see ../README.md.
-  - ./registry.sops.yaml
   - ./credentials.sops.yaml
