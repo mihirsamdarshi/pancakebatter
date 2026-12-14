@@ -14,8 +14,8 @@ token-secret store="homelab":
             tpl=stores/app/secret.yaml.tpl
             out=stores/app/onepassword-service-account.sops.yaml ;;
         homelab-apps)
-            tpl=stores/app/secret-apps.yaml.tpl
-            out=stores/app/onepassword-apps-service-account.sops.yaml ;;
+            tpl=stores-apps/app/secret.yaml.tpl
+            out=stores-apps/app/onepassword-apps-service-account.sops.yaml ;;
         *)
             just log error "Unknown store: use homelab or homelab-apps" store "{{ store }}"
             exit 1 ;;
