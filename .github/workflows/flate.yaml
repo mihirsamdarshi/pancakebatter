@@ -33,6 +33,7 @@ jobs:
           patterns: |-
             kubernetes/**/*
             .github/workflows/flate.yaml
+            .github/flate/*
             .github/actions/changed-files/*
 
   flate:
@@ -48,12 +49,16 @@ jobs:
           fetch-depth: 0
 
       - name: Install Flate
-        uses: home-operations/flate/action@631b76b69c4e58c6f4d1cb01e23616fa61aebafa # v0.6.5
+        uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
 
       - name: Run Flate
         id: flate
-        # CI cannot decrypt SOPS auth values for private app artifacts. Skip
-        # unavailable auth/values refs; the separate Kubernetes gate still
+        # CI cannot decrypt SOPS values. Since v0.7.0 Flate treats them as
+        # unreadable, and the old --allow-missing-secrets flag is gone.
+        # --allow-missing-kinds Secret lets renders go on without them (the
+        # app platform's ResourceSets render with a warning).
+        # .github/flate/supply.yaml gives readable stand-ins to the renders
+        # that still need a value. The separate Kubernetes gate still
         # validates manifest schemas and exact OCI source references.
         #
         # Full mode on purpose. The install action writes FLATE_BASE (the
@@ -61,10 +66,10 @@ jobs:
         # mode. That mode never renders a dependsOn target that only an
         # unchanged parent produces (for example quilt-planner/quilt-planner,
         # emitted by the personal-app component), so a leaf-only PR fails with
-        # "blocked by ... (not found)". A full run takes about a second here
-        # (still true in v0.6.5 and on Flate main, no newer release exists).
+        # "blocked by ... (not found)". A full run takes about a second here.
+        # Found with v0.6.5; full mode stays for v0.8.2 without a recheck.
         # env -u removes the variable for this command, whatever the action set.
-        run: env -u FLATE_BASE flate test all -p ./kubernetes/flux/cluster --allow-missing-secrets
+        run: env -u FLATE_BASE flate test all -p ./kubernetes/flux/cluster --allow-missing-kinds Secret --supply ./.github/flate/supply.yaml
 
   # The required status check. always(): a cancelled run must not leave the
   # gate skipped, which GitHub would count as passing. It fails when the
