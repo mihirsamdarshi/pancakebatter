@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
 LABEL org.opencontainers.image.source="https://github.com/mihirsamdarshi/pancakebatter"
 WORKDIR /app
 # tini runs as PID 1 and reaps orphaned Chromium/Xvfb children.
