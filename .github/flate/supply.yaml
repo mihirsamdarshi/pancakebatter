@@ -5,8 +5,10 @@
 # real. Add a document when a render fails with "is SOPS-encrypted and
 # unreadable", or with a schema error from an empty substitution.
 
-# The app platform's ResourceSets read the pull credential. An empty Docker
-# config is enough: offline, the tag providers contribute no inputs anyway.
+# The app platform's ResourceSets need a ghcr.io login in the pull credential
+# (an empty config fails with "no credentials for the source registry").
+# Offline, the tag providers contribute no inputs, so the login is never used.
+# auth is base64 of "stand-in:stand-in".
 apiVersion: v1
 kind: Secret
 metadata:
@@ -14,7 +16,7 @@ metadata:
   namespace: flux-system
 type: kubernetes.io/dockerconfigjson
 stringData:
-  .dockerconfigjson: '{"auths":{}}'
+  .dockerconfigjson: '{"auths":{"ghcr.io":{"auth":"c3RhbmQtaW46c3RhbmQtaW4="}}}'
 ---
 # The postBuild substitutions of the Flux Kustomizations in `home`. The
 # homepage-family chart requires its route hostname to be a string.
