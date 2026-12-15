@@ -194,6 +194,14 @@
       allowedVersions: "<5",
     },
     {
+      // HAProxy's even minors (3.0, 3.2, 3.4) are its LTS releases; odd ones
+      // are supported only until the next release. truenas-relay stays on LTS.
+      description: "HAProxy stays on LTS (even minor) releases",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["docker.io/library/haproxy"],
+      allowedVersions: "/^\\d+\\.\\d*[02468]\\.\\d+(?:-.+)?$/",
+    },
+    {
       // 3.x is young and moves fast; review every Tdarr update by hand.
       description: "Tdarr is never automerged",
       matchDatasources: ["docker"],

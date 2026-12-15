@@ -50,7 +50,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: haproxy
-          # haproxy 3.4.7-alpine (multi-arch index digest from Docker Hub)
+          # haproxy 3.4.9-alpine (multi-arch index digest from Docker Hub)
           image: docker.io/library/haproxy:3.4.9-alpine@sha256:6e95fb84d945cac83ce618e2223dee6ce2fca126f87c20e5186cd131c773d642
           ports:
             - name: relay
