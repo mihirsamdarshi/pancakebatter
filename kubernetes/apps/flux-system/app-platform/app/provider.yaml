@@ -1,7 +1,7 @@
 ---
 # Discord, through the webhook in discord-webhook.sops.yaml (key `address`).
-# Flux 2.9 serves notification.toolkit.fluxcd.io/v1beta3.
-apiVersion: notification.toolkit.fluxcd.io/v1beta3
+# Flux 2.10 serves notification.toolkit.fluxcd.io/v1 (v1beta3 is deprecated).
+apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: discord

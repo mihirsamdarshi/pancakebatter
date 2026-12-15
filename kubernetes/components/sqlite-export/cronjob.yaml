@@ -61,14 +61,16 @@ spec:
               type: RuntimeDefault
           containers:
             - name: export
-              image: docker.io/keinos/sqlite3:3.54.1@sha256:b577e65892c6468d94b390097eda4488e05253470c161bdea68a05abb961fa17
+              image: docker.io/keinos/sqlite3:3.55.0@sha256:d43a113cf47d312885130512fdee0cea29bb47b80fe499c43ac4f9279d685018
               command: ["/bin/sh", "-ec"]
               args:
                 - |
                   test -n "$DBS" || { echo "SQLITE_DBS is empty" >&2; exit 1; }
                   umask 022
                   cd /data
-                  dir=.sqlite-export
+                  # Absolute paths: sqlite3 3.55 reads a first argument that
+                  # starts with "." as a dot-command, not a database file.
+                  dir=/data/.sqlite-export
                   export_one() {
                     case $1 in /* | *..*) echo "$1: must be relative, without .." >&2; return 1 ;; esac
                     out=$dir/$1
@@ -76,7 +78,7 @@ spec:
                     test -f "$1" || { echo "$1: not found" >&2; return 1; }
                     mkdir -p "$(dirname "$out")" || return 1
                     rm -f "$tmp" "$tmp-journal" "$tmp-wal" "$tmp-shm"
-                    sqlite3 "$1" ".timeout 30000" ".backup '$tmp'" || return 1
+                    sqlite3 "/data/$1" ".timeout 30000" ".backup '$tmp'" || return 1
                     # The copy keeps WAL mode; make it a single plain file, then check it.
                     test "$(sqlite3 "$tmp" 'PRAGMA journal_mode=DELETE;')" = delete || return 1
                     test "$(sqlite3 "$tmp" 'PRAGMA integrity_check;')" = ok || return 1

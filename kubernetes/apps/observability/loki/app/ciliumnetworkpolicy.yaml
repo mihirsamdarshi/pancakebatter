@@ -9,7 +9,9 @@
 # alloy-receiver, and the Alloy DaemonSet. The DaemonSet uses host networking,
 # so Cilium sees it as the `host` / `remote-node` entities (the same entity
 # carries kubelet probes). That also lets another host-network pod in:
-# accepted, and narrower than "every pod".
+# accepted, and narrower than "every pod". Home Assistant
+# (home/home-assistant) is one: it can read and push every log line here. Only
+# Loki auth would close that.
 #
 # Allowed on 9095 and 7946 from Loki itself: Loki reaches its own compactor
 # through the Service name (compactor_grpc_address loki.observability.svc:9095)

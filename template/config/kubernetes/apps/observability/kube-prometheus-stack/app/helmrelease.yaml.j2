@@ -250,6 +250,10 @@ spec:
         darwin:
           enabled: false
     prometheus-node-exporter:
+      # The subchart's defaultArgs (new by kps 96) set the two filesystem exclude
+      # flags that extraArgs sets below, and node-exporter 1.13 exits on a
+      # repeated flag. Keep only ours.
+      defaultArgs: []
       extraArgs:
         - --collector.disable-defaults
         - --collector.bonding

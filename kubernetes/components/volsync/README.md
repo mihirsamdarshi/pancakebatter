@@ -98,7 +98,8 @@ ten minutes before.
 | fantasy                | 13:20          | 13:30                 |
 | atuin-linux            | 13:35          | 13:45                 |
 | atuin-mac              | 13:50          | 14:00                 |
-| next platform apps     | 14:05, 14:20 … | 14:15, 14:30 …        |
+| home-assistant         | 14:05          | 14:15                 |
+| next platform apps     | 14:20, 14:35 … | 14:30, 14:45 …        |
 
 ## SQLite
 
@@ -298,13 +299,15 @@ and `<uid>`/`<gid>` with the app's `APP_UID`/`APP_GID` (568 unless the app's
                       args:
                           - |
                               cd /data
-                              list=$(find .sqlite-export -type f ! -name '*.tmp*')
+                              # Absolute paths: sqlite3 3.55 reads a first
+                              # argument that starts with "." as a dot-command.
+                              list=$(find /data/.sqlite-export -type f ! -name '*.tmp*')
                               test -n "$list"
                               for exp in $list; do
                                 test "$(sqlite3 "$exp" 'PRAGMA integrity_check;')" = ok
                               done
                               for exp in $list; do
-                                db=${exp#.sqlite-export/}
+                                db=/data/${exp#/data/.sqlite-export/}
                                 cp "$exp" "$db.restoring"
                                 mv -f "$db.restoring" "$db"
                                 rm -f "$db-wal" "$db-shm"

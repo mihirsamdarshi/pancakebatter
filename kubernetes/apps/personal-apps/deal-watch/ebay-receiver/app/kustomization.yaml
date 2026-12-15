@@ -10,9 +10,8 @@ resources:
   - ./networkpolicy.yaml
   - ./podmonitor.yaml
   - ./prometheusrule.yaml
-  # The five Secrets come from the stage E secret script (SOPS, from 1Password
+  # The four Secrets come from the stage E secret script (SOPS, from 1Password
   # and cluster-secrets).
-  - ./registry.sops.yaml           # deal-watch-ebay-registry (GHCR pull)
   - ./notify-token.sops.yaml       # ebay-notify-token
   - ./app-credentials.sops.yaml    # ebay-app-credentials
   - ./cloudflared-token.sops.yaml  # cloudflared-token
