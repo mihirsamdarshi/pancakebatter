@@ -46,14 +46,16 @@ reset:
 reset-node node:
     topf reset --nodes-filter "^{{ node }}$" --confirm=false
 
-# topf intentionally does not manage Kubernetes upgrades
-[doc('Upgrade Kubernetes')]
+# topf intentionally does not manage Kubernetes upgrades. tuppr
+# (kubernetes/apps/system-upgrade) does both upgrades in the cluster; the
+# upgrade recipes below are the manual fallback when tuppr is broken.
+[doc('Upgrade Kubernetes (manual fallback; tuppr does this in the cluster)')]
 [group('talos')]
 upgrade-k8s:
     talosctl --nodes "$(yq '[.nodes[] | select(.role == "control-plane")][0].ip' topf.yaml)" \
         upgrade-k8s --to "$(yq '.kubernetesVersion' topf.yaml)"
 
-[doc('Upgrade Talos on all nodes, one at a time (asks first)')]
+[doc('Upgrade Talos on all nodes, one at a time (asks first; manual fallback for tuppr)')]
 [group('talos')]
 upgrade:
     topf upgrade

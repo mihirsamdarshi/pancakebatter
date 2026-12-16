@@ -33,4 +33,5 @@ resources:
   - ./observability
   - ./personal-apps
   - ./storage
+  - ./system-upgrade
   - ./volsync-system

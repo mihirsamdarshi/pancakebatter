@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: system-upgrade
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # The tuppr controller and its talosctl Jobs run under the restricted
+    # profile (the chart and the Job builder set non-root, drop ALL,
+    # RuntimeDefault seccomp and a read-only root filesystem).
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
