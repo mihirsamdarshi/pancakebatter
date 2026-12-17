@@ -61,7 +61,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: export
-              image: docker.io/keinos/sqlite3:3.55.0@sha256:d43a113cf47d312885130512fdee0cea29bb47b80fe499c43ac4f9279d685018
+              image: docker.io/keinos/sqlite3:3.55.0@sha256:0138718854c2b65d4134b2f835e9feede6245f72064efbc86a0dc702f7850329
               command: ["/bin/sh", "-ec"]
               args:
                 - |
