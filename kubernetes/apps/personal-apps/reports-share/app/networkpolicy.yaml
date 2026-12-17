@@ -51,7 +51,9 @@ spec:
     # checked 2026-11-06). Needed for `originRequest.access`: cloudflared fetches the
     # Access signing keys from the team's cloudflareaccess.com host, which Cloudflare
     # serves from these ranges, to check every token. Without it, every request
-    # fails closed. The update check is off (--no-autoupdate).
+    # fails closed. From 2026.12.1 it also covers the tunnel bootstrap at startup
+    # (api.cftunnel.com; see the flux-webhook policy). The update check is off
+    # (--no-autoupdate).
     # Trade-off, on purpose: the whole published range, not two addresses. A
     # compromised cloudflared can already reach Cloudflare's edge on 7844 with its
     # own credentials, so narrowing 443 adds little; and two documented IPs would
