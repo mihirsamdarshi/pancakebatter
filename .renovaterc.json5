@@ -202,6 +202,15 @@
       allowedVersions: "/^\\d+\\.\\d*[02468]\\.\\d+(?:-.+)?$/",
     },
     {
+      // Runner 2.339.0 bundles container hooks 0.9.0, whose workspace copy
+      // holds the whole workspace in the runner's memory and gets the apps-ci
+      // runner killed (actions/runner-container-hooks#494).
+      description: "ARC runner skips 2.339.0",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/actions/actions-runner"],
+      allowedVersions: "!/^2\\.339\\.0$/",
+    },
+    {
       // 3.x is young and moves fast; review every Tdarr update by hand.
       description: "Tdarr is never automerged",
       matchDatasources: ["docker"],
