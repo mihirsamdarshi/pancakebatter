@@ -109,7 +109,6 @@ spec:
               protocol: TCP
     # Cloudflare edge, default region: region1 and region2.v2.argotunnel.com on 7844,
     # TCP (http2) and UDP (quic). Cloudflare "Tunnel with firewall" documentation.
-    # The optional port-443 update checks are not allowed (--no-autoupdate).
     - toCIDRSet:
         - cidr: 198.41.192.0/24
         - cidr: 198.41.200.0/24
@@ -119,3 +118,33 @@ spec:
               protocol: TCP
             - port: "7844"
               protocol: UDP
+    # 443/TCP to Cloudflare's published ranges (https://www.cloudflare.com/ips-v4,
+    # checked 2026-12-17), for the tunnel bootstrap. From 2026.12.1, cloudflared can
+    # fetch its root CA and tunnel settings from api.cftunnel.com before it connects
+    # to the edge, and it retries that forever. Cloudflare switches this on per
+    # account in the TXT record cfd-features.argotunnel.com
+    # (support_tunnel_bootstrap), read when the pod starts. It was off on
+    # 2026-12-17. Without this rule the tunnel would stop connecting at the first
+    # restart after Cloudflare switches it on. The update check stays off
+    # (--no-autoupdate). The whole range, not api.cftunnel.com's addresses, for
+    # the reasons in the reports-share policy.
+    - toCIDRSet:
+        - cidr: 173.245.48.0/20
+        - cidr: 103.21.244.0/22
+        - cidr: 103.22.200.0/22
+        - cidr: 103.31.4.0/22
+        - cidr: 141.101.64.0/18
+        - cidr: 108.162.192.0/18
+        - cidr: 190.93.240.0/20
+        - cidr: 188.114.96.0/20
+        - cidr: 197.234.240.0/22
+        - cidr: 198.41.128.0/17
+        - cidr: 162.158.0.0/15
+        - cidr: 104.16.0.0/13
+        - cidr: 104.24.0.0/14
+        - cidr: 172.64.0.0/13
+        - cidr: 131.0.72.0/22
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
