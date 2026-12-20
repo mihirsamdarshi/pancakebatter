@@ -1,4 +1,8 @@
-# Unit test for the TargetDown copy in prometheusrule-guardrails.yaml (the chart's rule is disabled).
+# Unit tests for the TargetDown and KubeJobFailed copies in prometheusrule-guardrails.yaml
+# (the chart's rules are disabled). The kube-state-metrics series carry the labels of
+# v2.21.0: kube_job_failed{job_name, namespace, condition}, kube_job_owner{job_name,
+# namespace, owner_kind, owner_name, owner_is_controller}, kube_job_status_start_time and
+# kube_job_status_succeeded{job_name, namespace}.
 rule_files:
   - guardrails.rules.yaml
 evaluation_interval: 30s
@@ -30,3 +34,109 @@ tests:
               description: '50% of the other/svc targets in x namespace are down.'
               runbook_url: 'https://runbooks.prometheus-operator.dev/runbooks/general/targetdown'
               summary: 'One or more targets are unreachable.'
+
+  - name: 'KubeJobFailed passes over a failed CronJob Job only when a later run of the same CronJob succeeded'
+    interval: 1m
+    input_series:
+      # tdarr: failed at 1000, the same CronJob succeeded at 2000. Silent.
+      - series: 'kube_job_failed{job="kube-state-metrics",instance="ksm",namespace="media",job_name="tdarr-sqlite-export-100",condition="true"}'
+        values: '1x40'
+      - series: 'kube_job_status_start_time{job="kube-state-metrics",instance="ksm",namespace="media",job_name="tdarr-sqlite-export-100"}'
+        values: '1000x40'
+      - series: 'kube_job_owner{job="kube-state-metrics",instance="ksm",namespace="media",job_name="tdarr-sqlite-export-100",owner_kind="CronJob",owner_name="tdarr-sqlite-export",owner_is_controller="true"}'
+        values: '1x40'
+      - series: 'kube_job_failed{job="kube-state-metrics",instance="ksm",namespace="media",job_name="tdarr-sqlite-export-200",condition="true"}'
+        values: '0x40'
+      - series: 'kube_job_status_succeeded{job="kube-state-metrics",instance="ksm",namespace="media",job_name="tdarr-sqlite-export-200"}'
+        values: '1x40'
+      - series: 'kube_job_status_start_time{job="kube-state-metrics",instance="ksm",namespace="media",job_name="tdarr-sqlite-export-200"}'
+        values: '2000x40'
+      - series: 'kube_job_owner{job="kube-state-metrics",instance="ksm",namespace="media",job_name="tdarr-sqlite-export-200",owner_kind="CronJob",owner_name="tdarr-sqlite-export",owner_is_controller="true"}'
+        values: '1x40'
+      # sonarr: failed at 1000; its own success is older (500), and tdarr's later
+      # success in the same namespace belongs to another CronJob. Fires.
+      - series: 'kube_job_failed{job="kube-state-metrics",instance="ksm",namespace="media",job_name="sonarr-sqlite-export-100",condition="true"}'
+        values: '1x40'
+      - series: 'kube_job_status_start_time{job="kube-state-metrics",instance="ksm",namespace="media",job_name="sonarr-sqlite-export-100"}'
+        values: '1000x40'
+      - series: 'kube_job_owner{job="kube-state-metrics",instance="ksm",namespace="media",job_name="sonarr-sqlite-export-100",owner_kind="CronJob",owner_name="sonarr-sqlite-export",owner_is_controller="true"}'
+        values: '1x40'
+      - series: 'kube_job_status_succeeded{job="kube-state-metrics",instance="ksm",namespace="media",job_name="sonarr-sqlite-export-50"}'
+        values: '1x40'
+      - series: 'kube_job_status_start_time{job="kube-state-metrics",instance="ksm",namespace="media",job_name="sonarr-sqlite-export-50"}'
+        values: '500x40'
+      - series: 'kube_job_owner{job="kube-state-metrics",instance="ksm",namespace="media",job_name="sonarr-sqlite-export-50",owner_kind="CronJob",owner_name="sonarr-sqlite-export",owner_is_controller="true"}'
+        values: '1x40'
+      # A Job that no CronJob owns. Fires, as with the chart rule.
+      - series: 'kube_job_failed{job="kube-state-metrics",instance="ksm",namespace="media",job_name="manual-restore",condition="true"}'
+        values: '1x40'
+      - series: 'kube_job_status_start_time{job="kube-state-metrics",instance="ksm",namespace="media",job_name="manual-restore"}'
+        values: '1000x40'
+      - series: 'kube_job_owner{job="kube-state-metrics",instance="ksm",namespace="media",job_name="manual-restore",owner_kind="<none>",owner_name="<none>",owner_is_controller="<none>"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: KubeJobFailed
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: KubeJobFailed
+        exp_alerts:
+          - exp_labels:
+              severity: 'warning'
+              job: 'kube-state-metrics'
+              instance: 'ksm'
+              namespace: 'media'
+              job_name: 'sonarr-sqlite-export-100'
+              condition: 'true'
+            exp_annotations:
+              summary: 'Job failed to complete.'
+              description: 'Job media/sonarr-sqlite-export-100 failed to complete. The alert clears when a later run of its CronJob succeeds, or when the Job is deleted.'
+              runbook_url: 'https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubejobfailed'
+          - exp_labels:
+              severity: 'warning'
+              job: 'kube-state-metrics'
+              instance: 'ksm'
+              namespace: 'media'
+              job_name: 'manual-restore'
+              condition: 'true'
+            exp_annotations:
+              summary: 'Job failed to complete.'
+              description: 'Job media/manual-restore failed to complete. The alert clears when a later run of its CronJob succeeds, or when the Job is deleted.'
+              runbook_url: 'https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubejobfailed'
+
+  - name: 'KubeJobFailed fires for a failed run and clears when the next run of its CronJob succeeds'
+    interval: 1m
+    input_series:
+      - series: 'kube_job_failed{job="kube-state-metrics",instance="ksm",namespace="quilt-planner",job_name="quilt-planner-sqlite-export-1",condition="true"}'
+        values: '1x90'
+      - series: 'kube_job_failed{job="kube-state-metrics",instance="ksm",namespace="quilt-planner",job_name="quilt-planner-sqlite-export-1",condition="false"}'
+        values: '0x90'
+      - series: 'kube_job_status_start_time{job="kube-state-metrics",instance="ksm",namespace="quilt-planner",job_name="quilt-planner-sqlite-export-1"}'
+        values: '1000x90'
+      - series: 'kube_job_owner{job="kube-state-metrics",instance="ksm",namespace="quilt-planner",job_name="quilt-planner-sqlite-export-1",owner_kind="CronJob",owner_name="quilt-planner-sqlite-export",owner_is_controller="true"}'
+        values: '1x90'
+      # The next run starts at minute 40 and has succeeded from then on.
+      - series: 'kube_job_status_succeeded{job="kube-state-metrics",instance="ksm",namespace="quilt-planner",job_name="quilt-planner-sqlite-export-2"}'
+        values: '_x40 1x50'
+      - series: 'kube_job_status_start_time{job="kube-state-metrics",instance="ksm",namespace="quilt-planner",job_name="quilt-planner-sqlite-export-2"}'
+        values: '_x40 2000x50'
+      - series: 'kube_job_owner{job="kube-state-metrics",instance="ksm",namespace="quilt-planner",job_name="quilt-planner-sqlite-export-2",owner_kind="CronJob",owner_name="quilt-planner-sqlite-export",owner_is_controller="true"}'
+        values: '_x40 1x50'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: KubeJobFailed
+        exp_alerts:
+          - exp_labels:
+              severity: 'warning'
+              job: 'kube-state-metrics'
+              instance: 'ksm'
+              namespace: 'quilt-planner'
+              job_name: 'quilt-planner-sqlite-export-1'
+              condition: 'true'
+            exp_annotations:
+              summary: 'Job failed to complete.'
+              description: 'Job quilt-planner/quilt-planner-sqlite-export-1 failed to complete. The alert clears when a later run of its CronJob succeeds, or when the Job is deleted.'
+              runbook_url: 'https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubejobfailed'
+      - eval_time: 60m
+        alertname: KubeJobFailed
+        exp_alerts: []
