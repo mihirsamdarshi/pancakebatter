@@ -61,13 +61,21 @@ spec:
             type: RuntimeDefault
         containers:
           - name: runner
-            # Never 2.339.0: its container hooks (0.9.0) copy the whole workspace
-            # back to the runner after each step and hold it in memory, so the
-            # runner went over 1Gi and was killed (exit 137). Upstream:
-            # actions/runner-container-hooks#494. 2.339.1 bundles hooks 0.9.1,
-            # which pause that copy while the disk catches up (#490). After a
-            # runner update, check that the next apps CI job on apps-ci passes.
-            image: ghcr.io/actions/actions-runner:2.339.1@sha256:c42d2486c3e48af611257202bf1616cceaa916d5b56d5a1c84a5a138d206e84f
+            # 2.338.2, not 2.339.x. From 2.339.0 the container hooks (0.9.x)
+            # copy the whole workspace back from the job pod to this pod after
+            # each step, not only _temp. On 2.339.0 the copy sat in memory, so
+            # the runner went over 1Gi and was killed (exit 137,
+            # actions/runner-container-hooks#494). 2.339.1 (hooks 0.9.1) fixed
+            # the memory, but the copy then filled this pod's disk: the reports
+            # check was evicted on 2026-12-20 for using over its 1Gi of
+            # ephemeral storage. A 2.339.x runner needs ephemeral storage for
+            # the whole workspace (the job pod may use 6Gi), with the quota in
+            # limits.yaml raised to match. With updates off, GitHub requires the
+            # runner to be updated within 63 days of a newer version: 2.339.0
+            # came out on 2026-12-10, so 2.338.2 is good until about 2027-02-11.
+            # After a runner update, check that the next apps CI job on apps-ci
+            # passes.
+            image: ghcr.io/actions/actions-runner:2.338.2@sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300
             command: ["/home/runner/run.sh"]
             env:
               - name: ACTIONS_RUNNER_CONTAINER_HOOK_TEMPLATE
