@@ -2,8 +2,6 @@
 # The identity Claude sessions on the workspace VM read the cluster with:
 # built-in `view` plus the two read-only kinds the Flux MCP server needs.
 # No Secrets, no exec, attach or port-forward, no writes.
-# Temporary exception: exec in `home` for the Home Assistant cutover
-# (../../../home/workspace-reader-exec.yaml), removed after it.
 #
 # What `view` lets it read in this cluster (checked Nov 14, 2026): ConfigMaps,
 # pod specs and pod logs, events, workloads, Services, PVCs, ServiceAccounts

@@ -14,5 +14,3 @@ components:
 resources:
   - ./namespace.yaml
   - ./home-assistant/ks.yaml
-  # Temporary: exec for the workspace VM during the Home Assistant cutover.
-  - ./workspace-reader-exec.yaml
