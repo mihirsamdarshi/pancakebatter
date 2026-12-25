@@ -16,7 +16,7 @@ spec:
   chart:
     spec:
       chart: headlamp
-      version: 0.46.0
+      version: 0.47.0
       sourceRef:
         kind: HelmRepository
         name: headlamp
@@ -66,8 +66,9 @@ spec:
       seccompProfile:
         type: RuntimeDefault
     # The chart replaces its own default container context when this is set,
-    # so every field is spelled out. /tmp gets an emptyDir from the chart
-    # because readOnlyRootFilesystem is on.
+    # so every field is spelled out. Because readOnlyRootFilesystem is on,
+    # the chart mounts an emptyDir at /tmp and points Headlamp's config
+    # directory (XDG_CONFIG_HOME) at /tmp/.config.
     securityContext:
       runAsNonRoot: true
       runAsUser: 100
@@ -116,17 +117,10 @@ spec:
       - name: plugins
         emptyDir:
           sizeLimit: 16Mi
-      # Headlamp tries to create its per-user plugin folders under $HOME at
-      # start-up and logs an error when the root filesystem refuses.
-      - name: home-config
-        emptyDir:
-          sizeLimit: 8Mi
     volumeMounts:
       - name: plugins
         mountPath: /headlamp/plugins
         readOnly: true
-      - name: home-config
-        mountPath: /home/headlamp/.config
     # Measured in kind v1.37 after ~100 proxied requests: about 17 MiB working
     # set and next to no CPU. The limit leaves room for a real cluster's object
     # lists passing through the proxy.
