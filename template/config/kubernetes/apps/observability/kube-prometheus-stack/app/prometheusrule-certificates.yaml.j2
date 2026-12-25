@@ -59,13 +59,21 @@ spec:
           annotations:
             summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} Ready={{ $labels.condition }}"
             description: "Check the CertificateRequest, Order and Challenge events."
+        # Errors during a healthy renewal come in a burst, which holds the 1 h
+        # rate above 3 for at most an hour; only errors that keep coming for
+        # 2 h fire. On 2026-12-25 three renewals in two minutes fired this rule
+        # at 3.34 per hour although all succeeded: each Order was finalized a
+        # second time, from a stale copy, after it was already valid. Let's
+        # Encrypt answers that with 403 on create_order_cert, and cert-manager
+        # then fetches the issued certificate.
         - alert: CertManagerACMEErrors
           expr: sum by (action, status) (rate(certmanager_http_acme_client_request_count{status!~"2.."}[1h])) * 3600 >= 3
+          for: 2h
           labels:
             severity: warning
           annotations:
             summary: "cert-manager ACME {{ $labels.action }} returned HTTP {{ $labels.status }} about {{ $value | humanize }} times per hour"
-            description: "Single 400/403 responses (badNonce) are retried automatically; repeated ones block issuance."
+            description: "The errors have kept coming for 2 h. A burst while certificates renew does not fire; a renewal that fails outright fires CertificateRenewalOverdue."
         - alert: CertManagerSyncErrors
           expr: sum by (controller) (increase(certmanager_controller_sync_error_count[1h])) >= 5
           labels:
