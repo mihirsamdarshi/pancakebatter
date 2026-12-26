@@ -507,7 +507,8 @@ The two locks:
    token is refused even if it reached the tunnel another way.
 2. **What it can reach.** Two Cilium policies. cloudflared may reach only the
    reports pod on 3001/TCP, cluster DNS and Cloudflare (7844 for the tunnel, 443
-   for the Access signing keys, both to Cloudflare's published ranges); it can
+   for the Access signing keys and, from cloudflared 2026.12.1, its startup
+   bootstrap at api.cftunnel.com, both to Cloudflare's published ranges); it can
    never reach port 3000 or another namespace. The `share` part's policy
    `<name>-share` lets only the cloudflared pods in `<name>-share` reach the app
    on 3001, and the namespace policy still admits 3000 only from the gateways
@@ -1065,7 +1066,10 @@ yet: look at the logs. After a rotation, wait 30 seconds, then `sa GET /guests`
 (step 6) must answer 200.
 
 If Cloudflare changes its published ranges (`https://www.cloudflare.com/ips-v4`),
-update `share-admin/app/networkpolicy.yaml` and the cloudflared policy together.
+update these four policies together: `share-admin/app/networkpolicy.yaml`,
+`reports-share/app/networkpolicy.yaml`,
+`deal-watch/ebay-receiver/app/networkpolicy.yaml` (policy `cloudflared`) and
+`../flux-webhook/app/networkpolicy.yaml`.
 
 To retire: remove `share-admin` from the parts of the reports entry, remove
 `./share-admin` from `personal-apps/kustomization.yaml` and the folder, remove

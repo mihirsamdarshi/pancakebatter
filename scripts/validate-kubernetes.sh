@@ -168,7 +168,7 @@ setup_cache() {
 check_prometheus_rules() {
     local tmp="$1" rules_dir="$1/rules" test_dir="scripts/validate-rules"
     # Rules with no unit tests yet. app-platform is tested by validate-apps.sh.
-    local exempt=" app-platform certificates volsync "
+    local exempt=" app-platform volsync "
     local file name t tests orphan
     mkdir -p "$rules_dir"
     find kubernetes -type f -name '*.yaml' ! -name kustomization.yaml ! -name '*.sops.yaml' -print0 \

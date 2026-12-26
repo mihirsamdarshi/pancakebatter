@@ -5,3 +5,16 @@ kind: Kustomization
 components:
   - ../../../../components/volsync
   - ../../../../components/sqlite-export
+
+patches:
+  # The 2026-12-18 run stopped while it held the restic lock, so every run
+  # after it backed up and then failed at `forget` ("repository is already
+  # locked"). A new value makes VolSync run `restic unlock`, which removes
+  # only stale locks, before the next backup. It runs once per value; see
+  # components/volsync/README.md, "If the repository stays locked".
+  - target:
+      kind: ReplicationSource
+    patch: |
+      - op: add
+        path: /spec/restic/unlock
+        value: "2026-12-20"

@@ -202,6 +202,17 @@
       allowedVersions: "/^\\d+\\.\\d*[02468]\\.\\d+(?:-.+)?$/",
     },
     {
+      // From 2.339.0 the runner's container hooks copy the whole workspace back
+      // to the runner pod after each step. The apps-ci runner pod has only 1Gi
+      // of ephemeral storage, so 2.339.1 was evicted (see the comment above the
+      // image in arc-runners/apps-ci). Lift this rule in the change that gives
+      // the runner pod enough ephemeral storage.
+      description: "ARC runner stays below 2.339.0",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/actions/actions-runner"],
+      allowedVersions: "<2.339.0",
+    },
+    {
       // 3.x is young and moves fast; review every Tdarr update by hand.
       description: "Tdarr is never automerged",
       matchDatasources: ["docker"],

@@ -84,6 +84,9 @@ spec:
         NodeMemoryHighUtilization: true
         # Copied into prometheusrule-guardrails.yaml with the TrueNAS jobs excluded.
         TargetDown: true
+        # Copied into prometheusrule-guardrails.yaml: stops once a later run of
+        # the same CronJob succeeds.
+        KubeJobFailed: true
     windowsMonitoring:
       enabled: false
 

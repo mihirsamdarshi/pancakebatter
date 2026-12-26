@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # No runtime dependencies: bun:sqlite and node:crypto are built in, so there is no lockfile.
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8
 LABEL org.opencontainers.image.source="https://github.com/mihirsamdarshi/pancakebatter"
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 INTERNAL_PORT=3001 DATA_DIR=/data

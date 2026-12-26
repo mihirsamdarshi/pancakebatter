@@ -51,7 +51,7 @@ spec:
       containers:
         - name: haproxy
           # haproxy 3.4.9-alpine (multi-arch index digest from Docker Hub)
-          image: docker.io/library/haproxy:3.4.9-alpine@sha256:6e95fb84d945cac83ce618e2223dee6ce2fca126f87c20e5186cd131c773d642
+          image: docker.io/library/haproxy:3.4.10-alpine@sha256:eb760ad68bff4bef110822057c299adf13919dcf21bcd4883e16516e8c7f9388
           ports:
             - name: relay
               containerPort: 8443

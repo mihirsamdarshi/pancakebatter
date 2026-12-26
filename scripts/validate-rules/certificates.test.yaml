@@ -1,0 +1,55 @@
+# Unit tests for CertManagerACMEErrors in prometheusrule-certificates.yaml.
+# The series carry the labels cert-manager v1.22.0 publishes on
+# certmanager_http_acme_client_request_count (scheme, host, action, method,
+# status; pkg/acme/client/http.go). Every round trip counts, including the
+# ACME client's own retries. A labelled counter appears at 1 on its first
+# error and Prometheus here ingests no start-timestamp zero, so the series is
+# missing (_) before it and rate() never sees the first error.
+rule_files:
+  - certificates.rules.yaml
+evaluation_interval: 30s
+tests:
+  - name: 'the 2026-12-25 renewals do not alert: four 403s on create_order_cert within 3 minutes, one more 6 hours later'
+    # Re-finalizing an Order that is already valid gets 403; cert-manager then
+    # fetches the certificate. Without `for: 2h` this replay fires from 13m
+    # to 1h10m at 3.25 per hour, as the Discord alert did at 3.342.
+    interval: 30s
+    input_series:
+      - series: 'certmanager_http_acme_client_request_count{scheme="https",host="acme-v02.api.letsencrypt.org",action="create_order_cert",method="POST",status="403"}'
+        values: '_x20 1 1 2 2 3 3 4x700 5x300'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: CertManagerACMEErrors
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: CertManagerACMEErrors
+        exp_alerts: []
+      - eval_time: 2h30m
+        alertname: CertManagerACMEErrors
+        exp_alerts: []
+      - eval_time: 6h30m
+        alertname: CertManagerACMEErrors
+        exp_alerts: []
+      - eval_time: 8h
+        alertname: CertManagerACMEErrors
+        exp_alerts: []
+
+  - name: 'a 429 every 15 minutes that does not stop alerts once the rate has stayed above 3 per hour for 2 hours'
+    interval: 30s
+    input_series:
+      - series: 'certmanager_http_acme_client_request_count{scheme="https",host="acme-v02.api.letsencrypt.org",action="authorize_order",method="POST",status="429"}'
+        values: '_x20 1x29 2x29 3x29 4x29 5x29 6x29 7x29 8x29 9x29 10x29 11x29 12x29 13x29 14x29 15x29 16x29 17x29 18x29 19x29 20x29'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: CertManagerACMEErrors
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: CertManagerACMEErrors
+        exp_alerts:
+          - exp_labels:
+              severity: 'warning'
+              action: 'authorize_order'
+              status: '429'
+            exp_annotations:
+              summary: 'cert-manager ACME authorize_order returned HTTP 429 about 4.034 times per hour'
+              description: 'The errors have kept coming for 2 h. A burst while certificates renew does not fire; a renewal that fails outright fires CertificateRenewalOverdue.'

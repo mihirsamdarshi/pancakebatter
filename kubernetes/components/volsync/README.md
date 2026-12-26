@@ -430,3 +430,31 @@ old claim's UID is cleared (the NFS data is not touched):
 ```sh
 kubectl patch pv <app>-volsync-repo --type json -p '[{"op":"remove","path":"/spec/claimRef/uid"}]'
 ```
+
+### If the repository stays locked
+
+When a mover stops while it holds the restic lock (the pod is killed or its node
+fails), every later run fails with `repository is already locked by PID ... on
+volsync-src-<app>-...`. Usually the backup step passes and `forget` fails. A
+failed run alone does not set `volsync_volume_out_of_sync`, so
+VolSyncBackupFailing fires only about a day later.
+
+To clear the lock, set `spec.restic.unlock` to a new value in the app's backup
+kustomization:
+
+```yaml
+patches:
+  - target:
+      kind: ReplicationSource
+    patch: |
+      - op: add
+        path: /spec/restic/unlock
+        value: "<today's date>"
+```
+
+At the next sync, VolSync runs `restic unlock` before the backup. That removes
+only stale locks, never the lock of a running restic. When the sync completes,
+VolSync copies the value to `status.restic.lastUnlocked`. The unlock runs once
+per value, so you can leave the patch in place; a new value runs it again.
+`kubernetes/apps/personal-apps/quilt-planner/backup` has an example
+(2026-12-20).

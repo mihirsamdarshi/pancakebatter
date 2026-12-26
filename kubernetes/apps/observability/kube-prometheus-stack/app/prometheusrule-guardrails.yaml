@@ -144,3 +144,43 @@ spec:
             summary: "One or more targets are unreachable."
             description: '{{ printf "%.4g" $value }}% of the {{ $labels.job }}/{{ $labels.service }} targets in {{ $labels.namespace }} namespace are down.'
             runbook_url: https://runbooks.prometheus-operator.dev/runbooks/general/targetdown
+    - name: guardrails.jobs
+      rules:
+        # A copy of the chart's KubeJobFailed (disabled in the HelmRelease) that
+        # stops once a later run of the same CronJob has succeeded. The chart rule
+        # fires until someone deletes the failed Job, and a CronJob keeps its last
+        # failed Jobs (failedJobsHistoryLimit), so one bad night kept alerting
+        # every 6 h after the next run worked: the 16 sqlite exports of
+        # 2026-12-14 posted to Discord for days. A Job is passed over only when
+        # a Job of the same CronJob that started later has succeeded
+        # (successfulJobsHistoryLimit keeps the newest). Jobs with another owner,
+        # or none, alert as before. If the join ever matches nothing, the rule is
+        # the chart's again, so it can only be noisier, never silent.
+        - alert: KubeJobFailed
+          expr: |
+            kube_job_failed{job="kube-state-metrics"} > 0
+            unless on (namespace, job_name)
+            (
+                (
+                  kube_job_status_start_time{job="kube-state-metrics"}
+                  * on (namespace, job_name) group_left (owner_name)
+                  kube_job_owner{job="kube-state-metrics", owner_kind="CronJob"}
+                )
+              < on (namespace, owner_name) group_left ()
+                max by (namespace, owner_name) (
+                    (
+                      kube_job_status_start_time{job="kube-state-metrics"}
+                      * on (namespace, job_name) group_left (owner_name)
+                      kube_job_owner{job="kube-state-metrics", owner_kind="CronJob"}
+                    )
+                  and on (namespace, job_name)
+                    kube_job_status_succeeded{job="kube-state-metrics"} > 0
+                )
+            )
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Job failed to complete."
+            description: "Job {{ $labels.namespace }}/{{ $labels.job_name }} failed to complete. The alert clears when a later run of its CronJob succeeds, or when the Job is deleted."
+            runbook_url: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubejobfailed
