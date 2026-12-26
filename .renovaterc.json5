@@ -213,6 +213,16 @@
       allowedVersions: "<2.339.0",
     },
     {
+      // gluetun is qBittorrent's VPN and its kill switch, and a bad release can
+      // leak or stall without failing a probe. GHCR gives no release date, so
+      // the 3-day wait does not hold it: 3.41.4 was proposed 5 hours after its
+      // release. Read the release and its bug reports before merging.
+      description: "gluetun is never automerged",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/qdm12/gluetun"],
+      automerge: false,
+    },
+    {
       // 3.x is young and moves fast; review every Tdarr update by hand.
       description: "Tdarr is never automerged",
       matchDatasources: ["docker"],
