@@ -8,3 +8,5 @@ resources:
   - ./namespace.yaml
   - ./controller/ks.yaml
   - ./stores/ks.yaml
+  - ./stores-apps/ks.yaml
+  - ./checks-apps/ks.yaml
