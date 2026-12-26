@@ -1,0 +1,102 @@
+---
+# The move from SOPS to 1Password (see README.md, "Moving a SOPS Secret").
+# Read by `just external-secrets seed` and `just external-secrets gate`.
+# Delete an entry when its SOPS file is gone, and this file with the last one.
+#
+# Each entry: the SOPS file, the namespace its Secret lands in, and the vaults
+# that get its 1Password item. The item title is the Secret's name and each
+# stringData key becomes one concealed field with the same label. `item`
+# replaces a name that says little on its own in 1Password (cloudflared-token,
+# discord-webhook, github-app); `keys` copies only some keys. Titles must be
+# unique within a vault.
+#
+# Vaults: Homelab is read by the store `homelab` (platform namespaces),
+# Homelab Apps by the store `homelab-apps` (personal-app namespaces).
+secrets:
+  # media and downloads
+  - file: kubernetes/apps/media/prowlarr/app/secret.sops.yaml
+    namespace: media
+    vaults: [Homelab]
+  - file: kubernetes/apps/media/radarr/app/secret.sops.yaml
+    namespace: media
+    vaults: [Homelab]
+  - file: kubernetes/apps/media/sonarr/app/secret.sops.yaml
+    namespace: media
+    vaults: [Homelab]
+  - file: kubernetes/apps/downloads/qbittorrent/app/secret.sops.yaml
+    namespace: downloads
+    vaults: [Homelab]
+  # platform
+  - file: kubernetes/apps/arc-runners/apps-ci/app/github-app.sops.yaml
+    namespace: arc-runners
+    item: arc-github-app
+    vaults: [Homelab]
+  - file: kubernetes/apps/network/tailscale/tailscale-operator/app/secret.sops.yaml
+    namespace: tailscale
+    vaults: [Homelab]
+  - file: kubernetes/apps/flux-webhook/app/cloudflared-token.sops.yaml
+    namespace: flux-webhook
+    item: flux-webhook-cloudflared-token
+    vaults: [Homelab]
+  - file: kubernetes/apps/observability/grafana/app/secret.sops.yaml
+    namespace: observability
+    vaults: [Homelab]
+  - file: kubernetes/apps/cert-manager/cert-manager/app/secret.sops.yaml
+    namespace: cert-manager
+    vaults: [Homelab]
+  # alerts and Flux
+  - file: kubernetes/apps/observability/kube-prometheus-stack/app/alertmanager-discord.sops.yaml
+    namespace: observability
+    vaults: [Homelab]
+  - file: kubernetes/apps/flux-system/app-platform/app/discord-webhook.sops.yaml
+    namespace: flux-system
+    item: flux-discord-webhook
+    vaults: [Homelab]
+  - file: kubernetes/apps/flux-system/app-platform/app/ghcr-apps-read.sops.yaml
+    namespace: flux-system
+    vaults: [Homelab]
+  - file: kubernetes/apps/flux-system/flux-instance/app/secret.sops.yaml
+    namespace: flux-system
+    vaults: [Homelab]
+  # personal apps
+  - file: kubernetes/apps/personal-apps/claude-proxy/app/credentials.sops.yaml
+    namespace: claude-proxy
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/deal-watch/ebay-receiver/app/app-credentials.sops.yaml
+    namespace: deal-watch-ebay
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/deal-watch/ebay-receiver/app/cloudflared-token.sops.yaml
+    namespace: deal-watch-ebay
+    item: deal-watch-ebay-cloudflared-token
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/deal-watch/ebay-receiver/app/endpoint.sops.yaml
+    namespace: deal-watch-ebay
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/deal-watch/ebay-receiver/app/notify-token.sops.yaml
+    namespace: deal-watch-ebay
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/deal-watch/integrations/app/credentials.sops.yaml
+    namespace: deal-watch-integrations
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/deal-watch/integrations/app/ebay-credentials.sops.yaml
+    namespace: deal-watch-integrations
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/reports-share/app/tunnel-credentials.sops.yaml
+    namespace: reports-share
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/reports/mapkit.sops.yaml
+    namespace: reports
+    vaults: [Homelab Apps]
+  - file: kubernetes/apps/personal-apps/share-admin/app/credentials.sops.yaml
+    namespace: share-admin
+    vaults: [Homelab Apps]
+  # VolSync: one Secret <app>-volsync per app, all with the same restic
+  # password (RESTIC_REPOSITORY is /mnt/repo/<app>, rendered by the
+  # ExternalSecret template, not stored). A copy in each vault, so each
+  # namespace reads it from its own store. The password never changes: the
+  # repositories are encrypted with it.
+  - file: kubernetes/components/volsync/secret.sops.yaml
+    namespace: "*"
+    item: volsync-restic
+    keys: [RESTIC_PASSWORD]
+    vaults: [Homelab, Homelab Apps]
