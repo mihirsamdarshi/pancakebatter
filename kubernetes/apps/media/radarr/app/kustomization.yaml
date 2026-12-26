@@ -10,4 +10,5 @@ resources:
   - ./helmrelease.yaml
   - ./ocirepository.yaml
   - ./secret.sops.yaml
+  - ./externalsecret-check.yaml
   - ./data-nfs.yaml

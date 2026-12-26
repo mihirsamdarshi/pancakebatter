@@ -5,6 +5,9 @@ kind: Secret
 metadata:
   name: alertmanager-discord
   annotations:
+    # Kept when this file leaves Git: External Secrets takes the Secret over
+    # (kubernetes/apps/external-secrets/README.md).
+    kustomize.toolkit.fluxcd.io/prune: disabled
     kustomize.toolkit.fluxcd.io/substitute: disabled
 stringData:
   webhook-url: ENC[AES256_GCM,data:yyeA+Gyr+AI9i9m9S+YBvzXSPC5zzmW/Clqosp+giyTryVSnXMp3Mz8jqoaqHLHMAUeS7noGi3ezmFRQ53I1QRXeOeUhlYvCyamGVARO2al7k8UhwzGDXNwy24WJNkKtPOCO/hPGATNRnOmHJWvpjXdqp9QQdQD7OA==,iv:AFDIOzzZhm6DkQsPAJZtOGJp3ucrQG7atqfKhBJh5s8=,tag:ECPxYbH2wVnPnx1Fn4w7cQ==,type:str]

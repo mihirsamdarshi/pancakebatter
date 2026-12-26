@@ -5,6 +5,8 @@ metadata:
   name: qbittorrent
 spec:
   dependsOn:
+    - name: external-secrets-stores
+      namespace: external-secrets
     - name: local-path-provisioner
       namespace: storage
     - name: volsync

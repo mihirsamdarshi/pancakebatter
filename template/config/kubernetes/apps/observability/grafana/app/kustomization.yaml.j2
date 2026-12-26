@@ -5,6 +5,7 @@ resources:
   - ./helmrelease.yaml
   - ./ocirepository.yaml
   - ./secret.sops.yaml
+  - ./externalsecret-check.yaml
 # Vendored dashboards, picked up by the Grafana sidecar through the
 # grafana_dashboard label. The JSON uses Grafana's own dollar-brace
 # variables, so Flux substitution is disabled on these ConfigMaps. Sources:
