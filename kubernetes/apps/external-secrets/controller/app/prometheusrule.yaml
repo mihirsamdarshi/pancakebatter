@@ -1,8 +1,21 @@
 ---
-# Delivery alerts for External Secrets. Only externalsecret_* and up are used:
-# the guardrails scrape class drops go_* (except a short list), workqueue_* and
-# histogram buckets. The ServiceMonitor sets honorLabels: true so the metric's
-# own namespace and name labels (used below) are kept. Unit tests: scripts/validate-rules/external-secrets.test.yaml.
+# Delivery alerts for External Secrets. Only externalsecret_*,
+# clustersecretstore_* and up are used: the guardrails scrape class drops go_*
+# (except a short list), workqueue_* and histogram buckets. The ServiceMonitor
+# sets honorLabels: true so the metric's own namespace and name labels (used
+# below) are kept. Unit tests: scripts/validate-rules/external-secrets.test.yaml.
+#
+# No canary item. Today the only ExternalSecret (media/tdarr-secret-eso) is
+# CreatedOnce, so nothing reads 1Password on a schedule until the Periodic
+# ExternalSecrets of the SOPS migration land.
+# ClusterSecretStoreNotReady fires when ESO cannot build the store's client:
+# a bad store setting, a missing token Secret, a token 1Password rejects, or a
+# vault the token cannot list. ESO builds the client only when the controller
+# starts or the store object changes: the 1Password SDK provider's Validate is
+# a no-op in ESO 2.14 (to save the request quota) and the client is cached per
+# store resourceVersion. Between those times the store stays Ready even with a
+# revoked token or a deleted token Secret. A Periodic ExternalSecret shows a
+# broken token or a missing item as ExternalSecretNotReady at its next refresh.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -29,3 +42,11 @@ spec:
           annotations:
             summary: "The External Secrets controller is not being scraped"
             description: "The controller is down or Prometheus cannot reach port 8080. Existing Secrets keep working; nothing refreshes."
+        - alert: ClusterSecretStoreNotReady
+          expr: clustersecretstore_status_condition{condition="Ready", status="False"} == 1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ClusterSecretStore {{ $labels.name }} is not Ready"
+            description: "No ExternalSecret that uses this store can refresh. ESO could not sign in to 1Password or list the vault: check the store's settings, its service account token Secret in external-secrets, and that the token is still valid and can see the vault (kubectl describe clustersecretstore). Existing Secrets keep their last value. Failed retries (about 9 an hour) also spend the 1Password daily request cap."

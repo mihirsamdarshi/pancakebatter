@@ -11,4 +11,3 @@ resources:
   - ./ocirepository.yaml
   - ./data-nfs.yaml
   - ./externalsecret.yaml
-  - ./externalsecret-canary.yaml
