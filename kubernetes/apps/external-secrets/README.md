@@ -38,14 +38,19 @@ lists the ones still to move.
 ## ExternalSecrets
 
 - Same name as the Secret it writes. Kind `ClusterSecretStore`.
-- `creationPolicy: Orphan` for a Secret taken over from SOPS. Orphan sets no
-  ownerReference, so deleting the ExternalSecret (or reverting the PR that
-  added it) never deletes the Secret. With `Owner`, Kubernetes would delete the
-  Secret at once, and Flux would only bring the SOPS copy back at its next
-  sync.
-- `refreshPolicy: CreatedOnce` for a value an app stores itself at first start
-  (the *arr API keys, the restic password): a later edit in 1Password must not
-  reach the Secret. Everything else is `Periodic` with `refreshInterval: 24h`.
+- `creationPolicy: CreateOrMerge` for a Secret taken over from SOPS (ESO 3.0
+  "ownership-deletion-policy" guide). It writes the existing Secret without
+  setting an ownerReference, so deleting the ExternalSecret (or reverting the
+  PR that added it) never deletes the Secret, and it re-creates a deleted
+  Secret at once, for every refresh policy. With `Owner`, Kubernetes would
+  delete the Secret with the ExternalSecret, and Flux would bring the SOPS copy
+  back only at its next sync; `Orphan` would not re-create a deleted Secret
+  under `CreatedOnce`.
+- `refreshPolicy: CreatedOnce` for a value an app stores itself or that other
+  apps copy (the *arr API keys, the restic password, the Flux webhook token):
+  a later edit in 1Password must not reach the Secret by itself. To push a new
+  value on purpose, delete the Secret: ESO writes it again from 1Password.
+  Everything else is `Periodic` with `refreshInterval: 24h`.
 - Keep the Secret's type and labels through `target.template` (for example
   `type: kubernetes.io/dockerconfigjson`, `reconcile.fluxcd.io/watch: Enabled`).
 - The Flux Kustomization that applies an ExternalSecret depends on its
@@ -100,8 +105,9 @@ Each Secret keeps its name, so no workload changes and no pod restarts.
    MATCH may move on. `gate yes <PR>` waits until no copy is PENDING and posts
    the result (Secret names and verdicts only) as a comment on that PR.
 4. **Switch**: a PR deletes the SOPS file and the `-1p` ExternalSecret, and
-   adds the ExternalSecret `<name>` (Orphan). Flux leaves the Secret in place
-   because of the annotation; ESO takes it over and writes the same values.
+   adds the ExternalSecret `<name>` (CreateOrMerge). Flux leaves the Secret in
+   place because of the annotation; ESO takes it over and writes the same
+   values.
    Record in the PR the last commit that still holds the SOPS file.
 5. Remove the entry from `migration.yaml`.
 
