@@ -25,6 +25,10 @@ spec:
       # The recorder keeps history in SQLite (WAL mode), so the backup reads
       # the export, not the live files.
       SQLITE_DBS: home-assistant_v2.db
+      # The recorder writes every few seconds, and the default online backup
+      # starts over on every write. All its tables have an integer primary key,
+      # except migration_changes, whose rowids nothing uses.
+      SQLITE_METHOD: vacuum
       SQLITE_SCHEDULE: "5 14 * * *"
     substituteFrom:
       - name: cluster-secrets

@@ -123,14 +123,9 @@ These are open, and each one can change the plan:
     and `SQLITE_DBS` in `ks.yaml` is wrong.
   - Anything that listens below port 1024, such as `emulated_hue` on 80.
   - `auth_providers` with `trusted_networks` (see "Reverse proxy").
-- **The database export.** The export job copies the database with SQLite's
-  online backup, which starts over each time Home Assistant writes. The
-  recorder writes every few seconds, so on a database of real size the copy
-  may never finish, and a longer limit does not help. Before cutover, give the
-  `sqlite-export` component a `VACUUM INTO` mode (one consistent read) and use
-  it here, or measure a run against the Pi's database under load. Also check
-  the size of `home-assistant_v2.db`: during an export the volume holds up to
-  three copies, on a 64 GiB disk that talos-03 shares with other apps.
+- **The database's size.** During an export the volume holds up to three copies
+  of `home-assistant_v2.db`, on a 64 GiB disk that talos-03 shares with other
+  apps.
 - **Bluetooth.** The Pi has a built-in Bluetooth radio, and the cluster VMs
   have none. If Home Assistant uses it, plan ESPHome Bluetooth proxies first.
 - **Matter.** A Matter server needs the host network and IPv6 on the LAN.
