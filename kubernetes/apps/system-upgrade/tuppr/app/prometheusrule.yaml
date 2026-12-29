@@ -1,0 +1,36 @@
+---
+# Alerts the tuppr chart's own rules (PrometheusRule tuppr) do not cover. tuppr
+# reports many errors as phase Pending with a reason, and retries them forever:
+# the schematic safety check refusing a node (BuildTargetImage), the Talos API
+# not reachable (NodeUnreachable), a failed pre-pull. Between nodes the phase is
+# Pending only for seconds. And a failed tuppr HelmRelease or upgrade
+# Kustomization means a merged version bump never reaches the cluster.
+# flux_resource_info comes from the flux-operator ServiceMonitor (labels kind,
+# name, exported_namespace, ready). Unit tests:
+# scripts/validate-rules/system-upgrade.test.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: system-upgrade
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  groups:
+    - name: system-upgrade
+      rules:
+        - alert: TupprUpgradeNotProgressing
+          expr: tuppr_talos_upgrade_phase{phase="Pending"} == 1 or tuppr_kubernetes_upgrade_phase{phase="Pending"} == 1
+          for: 3h
+          labels:
+            severity: warning
+          annotations:
+            summary: "tuppr upgrade {{ $labels.name }} has been Pending for 3 hours"
+            description: "tuppr keeps retrying an error. `kubectl get talosupgrade,kubernetesupgrade -o wide` and the Progressing condition's reason show which one (BuildTargetImage: a node's schematic does not match its stored install image; NodeUnreachable: the Talos API cannot be reached)."
+        - alert: SystemUpgradeFluxNotReady
+          expr: flux_resource_info{exported_namespace="system-upgrade", kind=~"Kustomization|HelmRelease", ready!="True"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.kind }} system-upgrade/{{ $labels.name }} has not been ready for 30 minutes"
+            description: "A merged Talos or Kubernetes version bump does not reach the cluster until it recovers. `flux get ks,hr -n system-upgrade` shows the reason."

@@ -1,0 +1,82 @@
+# Unit tests for the system-upgrade PrometheusRule, run by scripts/validate-kubernetes.sh with promtool.
+# Series use the names and labels tuppr 0.5.16 publishes (internal/metrics/reporter.go:
+# tuppr_talos_upgrade_phase with name, phase, node_name; tuppr_kubernetes_upgrade_phase with name,
+# phase; one phase is 1 at a time) and flux-operator's flux_resource_info (kind, name,
+# exported_namespace, ready), as in prometheusrule-guardrails.yaml.
+rule_files:
+  - system-upgrade.rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: 'a Talos upgrade stays Pending: alert after 3 hours'
+    interval: 5m
+    input_series:
+      - series: 'tuppr_talos_upgrade_phase{name="cluster",phase="Pending",node_name=""}'
+        values: '1x60'
+      - series: 'tuppr_talos_upgrade_phase{name="cluster",phase="Completed",node_name=""}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TupprUpgradeNotProgressing
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: TupprUpgradeNotProgressing
+        exp_alerts:
+          - exp_labels:
+              severity: 'warning'
+              name: 'cluster'
+              phase: 'Pending'
+            exp_annotations:
+              summary: 'tuppr upgrade cluster has been Pending for 3 hours'
+              description: "tuppr keeps retrying an error. `kubectl get talosupgrade,kubernetesupgrade -o wide` and the Progressing condition's reason show which one (BuildTargetImage: a node's schematic does not match its stored install image; NodeUnreachable: the Talos API cannot be reached)."
+  - name: 'a Kubernetes upgrade stays Pending: alert after 3 hours'
+    interval: 5m
+    input_series:
+      - series: 'tuppr_kubernetes_upgrade_phase{name="kubernetes",phase="Pending"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: TupprUpgradeNotProgressing
+        exp_alerts:
+          - exp_labels:
+              severity: 'warning'
+              name: 'kubernetes'
+              phase: 'Pending'
+            exp_annotations:
+              summary: 'tuppr upgrade kubernetes has been Pending for 3 hours'
+              description: "tuppr keeps retrying an error. `kubectl get talosupgrade,kubernetesupgrade -o wide` and the Progressing condition's reason show which one (BuildTargetImage: a node's schematic does not match its stored install image; NodeUnreachable: the Talos API cannot be reached)."
+  - name: 'Pending between nodes and Completed do not alert'
+    interval: 5m
+    input_series:
+      - series: 'tuppr_talos_upgrade_phase{name="cluster",phase="Pending",node_name=""}'
+        values: '1 0x10 1 0x48'
+      - series: 'tuppr_talos_upgrade_phase{name="cluster",phase="Completed",node_name=""}'
+        values: '0x20 1x40'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: TupprUpgradeNotProgressing
+        exp_alerts: []
+  - name: 'the tuppr HelmRelease stays not ready: alert after 30 minutes'
+    interval: 1m
+    input_series:
+      - series: 'flux_resource_info{kind="HelmRelease",name="tuppr",exported_namespace="system-upgrade",ready="False"}'
+        values: '1x60'
+      - series: 'flux_resource_info{kind="Kustomization",name="tuppr-talos-upgrade",exported_namespace="system-upgrade",ready="True"}'
+        values: '1x60'
+      - series: 'flux_resource_info{kind="Kustomization",name="cert-manager",exported_namespace="cert-manager",ready="False"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: SystemUpgradeFluxNotReady
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: SystemUpgradeFluxNotReady
+        exp_alerts:
+          - exp_labels:
+              severity: 'warning'
+              kind: 'HelmRelease'
+              name: 'tuppr'
+              exported_namespace: 'system-upgrade'
+              ready: 'False'
+            exp_annotations:
+              summary: 'HelmRelease system-upgrade/tuppr has not been ready for 30 minutes'
+              description: 'A merged Talos or Kubernetes version bump does not reach the cluster until it recovers. `flux get ks,hr -n system-upgrade` shows the reason.'

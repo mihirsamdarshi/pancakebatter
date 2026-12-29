@@ -1,0 +1,52 @@
+---
+# tuppr: upgrades Talos and Kubernetes from the TalosUpgrade and
+# KubernetesUpgrade objects in ../../talos-upgrade and ../../kubernetes-upgrade.
+# It drains, upgrades, reboots and checks one control-plane node at a time,
+# and never runs its talosctl Job on the node it upgrades.
+#
+# The chart creates a talos.dev ServiceAccount (tuppr-talosconfig, role
+# os:admin). Talos turns it into a Secret only after the
+# KubeTalosAPIAccessConfig in talos/control-plane/10-talos-api-access.yaml is
+# applied to the nodes; until then this release fails and Flux retries.
+#
+# The CRDs come from the chart's crds/ folder. The cluster-wide
+# CreateReplace patch (kubernetes/flux/cluster/ks.yaml) updates them, and Helm
+# never deletes crds/ CRDs on uninstall.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tuppr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: tuppr
+  interval: 1h
+  values:
+    # The chart defaults already meet the restricted profile (runAsNonRoot,
+    # drop ALL, RuntimeDefault seccomp, read-only root filesystem, no privilege
+    # escalation), so no securityContext is set here.
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    rbac:
+      # The default lets the controller read every resource in the cluster,
+      # Secrets included, for health checks. The checks in the upgrade objects
+      # read only Nodes. Add a kind here when a check needs it.
+      healthCheckRules:
+        - apiGroups: [""]
+          resources: ["nodes"]
+          verbs: ["get", "list", "watch"]
+    monitoring:
+      # Prometheus selects every ServiceMonitor and PrometheusRule
+      # cluster-wide. The chart's rules alert on a failed or stuck upgrade and
+      # on a missing controller; prometheusrule.yaml adds a Pending run and
+      # Flux failures here. Alertmanager sends them to Discord. Prometheus and
+      # Alertmanager run only on talos-02, so nothing alerts while talos-02
+      # itself is upgraded: watch that turn by hand.
+      serviceMonitor:
+        enabled: true
+      prometheusRule:
+        enabled: true

@@ -1,0 +1,24 @@
+---
+# tuppr runs `talosctl upgrade-k8s` to this version (no node reboots), against
+# the API server's ClusterIP. It never runs at the same time as a
+# TalosUpgrade.
+#
+# Renovate bumps this in one PR with kubernetesVersion in talos/topf.yaml (the
+# same package, ghcr.io/siderolabs/kubelet) and never automerges it. Keep the
+# two equal: `just talos apply` with an older kubernetesVersion re-renders the
+# control-plane and kubelet images, a Kubernetes downgrade. Reverting a bump
+# after it has rolled out also downgrades. Do not run `just talos upgrade-k8s`
+# while tuppr owns upgrades (see talos/README.md).
+apiVersion: tuppr.home-operations.com/v1alpha1
+kind: KubernetesUpgrade
+metadata:
+  name: kubernetes
+spec:
+  kubernetes:
+    # renovate: datasource=docker depName=ghcr.io/siderolabs/kubelet
+    version: v1.37.1
+  healthChecks:
+    - apiVersion: v1
+      kind: Node
+      expr: status.conditions.filter(c, c.type == "Ready").all(c, c.status == "True")
+      description: every node is Ready
