@@ -38,13 +38,13 @@ render:
 [doc('Reset all nodes back to maintenance mode (DESTRUCTIVE)')]
 [group('talos')]
 reset:
-    topf reset --confirm=false
+    topf reset --confirm=false --reboot=true
 
 [confirm("This will reset node " + node + " to maintenance mode — continue? [y/N]")]
 [doc('Reset a single node back to maintenance mode (DESTRUCTIVE)')]
 [group('talos')]
 reset-node node:
-    topf reset --nodes-filter "^{{ node }}$" --confirm=false
+    topf reset --nodes-filter "^{{ node }}$" --confirm=false --reboot=true
 
 # topf intentionally does not manage Kubernetes upgrades
 [doc('Upgrade Kubernetes')]
