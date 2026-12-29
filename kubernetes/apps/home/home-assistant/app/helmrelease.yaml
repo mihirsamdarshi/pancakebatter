@@ -125,6 +125,58 @@ spec:
                 memory: 512Mi
               limits:
                 memory: 2Gi
+          # Finds the Govee ceiling light (H61E6). Home Assistant looks for
+          # Govee lights only with a multicast scan, which does not leave
+          # VLAN 10, and it has no setting for an address. The light is on the
+          # LAN but answers a scan sent straight to it, and it always answers
+          # to port 4002 of the sender's address. This container shares the
+          # node's address with Home Assistant, so Home Assistant gets the
+          # answer and controls the light directly from then on.
+          #
+          # Home Assistant waits 5 seconds for a light when it starts, so the
+          # scan goes out every 3. LIGHT must stay the light's address: keep a
+          # fixed IP for it in UniFi.
+          govee-scan:
+            image: *image
+            command:
+              - python3
+              - -c
+              - |
+                import json, os, signal, socket, sys, time
+                # Python as PID 1 ignores SIGTERM unless it is handled.
+                signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+                light = (os.environ["LIGHT"], 4001)
+                scan = json.dumps({"msg": {"cmd": "scan", "data": {"account_topic": "reserve"}}}).encode()
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                print(f"scanning {light[0]} every 3 s", flush=True)
+                failing = False
+                while True:
+                    try:
+                        sock.sendto(scan, light)
+                        if failing:
+                            print("sending again", flush=True)
+                        failing = False
+                    except OSError as err:
+                        if not failing:
+                            print(f"send failed: {err}", flush=True)
+                        failing = True
+                    time.sleep(3)
+            env:
+              LIGHT: 192.168.1.175
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            securityContext: *securityContext
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
     configMaps:
       seed:
         data:
