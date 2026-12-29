@@ -137,7 +137,7 @@ spec:
             restartPolicy: Always
             image:
               repository: ghcr.io/qdm12/gluetun
-              tag: v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+              tag: v3.41.4@sha256:b395fc6795b153dbbbee49e30a44b3684dc111e924d4ccdf0b48d9c42a40a3f6
             env:
               TZ: Etc/UTC
               VPN_SERVICE_PROVIDER: protonvpn
@@ -147,6 +147,10 @@ spec:
                   secretKeyRef:
                     name: qbittorrent-vpn
                     key: WIREGUARD_PRIVATE_KEY
+              # IPv4 only. From v3.41.4 gluetun also gives the Proton tunnel an
+              # IPv6 address by default. If the server does not carry IPv6,
+              # tracker announces hang (gluetun issue 3561).
+              WIREGUARD_ADDRESSES: 10.2.0.2/32
               SERVER_COUNTRIES: United States
               # Port-forwarding servers only (Proton's P2P servers).
               PORT_FORWARD_ONLY: "on"
