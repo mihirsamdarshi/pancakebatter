@@ -19,8 +19,11 @@
 # value that starts with `*` must be quoted in YAML.
 #
 # The online backup starts over whenever the app writes during the copy: fine
-# for small databases, but a large one under constant writes can run past
-# activeDeadlineSeconds. Use VACUUM INTO or a longer deadline for that.
+# for small databases, but a large one under constant writes never finishes.
+# For that, set SQLITE_METHOD to `vacuum`: VACUUM INTO writes the copy from one
+# consistent read, which later writes do not disturb. It is not the default
+# because it may renumber the rowids of a table without an INTEGER PRIMARY KEY,
+# so check the app's schema first.
 #
 # The pod needs the volume's node: the scheduler only places a pod that uses a
 # bound local PV on the PV's node, and an RWO volume can be mounted by several
@@ -66,6 +69,10 @@ spec:
               args:
                 - |
                   test -n "$DBS" || { echo "SQLITE_DBS is empty" >&2; exit 1; }
+                  case $METHOD in
+                    backup | vacuum) ;;
+                    *) echo "SQLITE_METHOD must be backup or vacuum, not '$METHOD'" >&2; exit 1 ;;
+                  esac
                   umask 022
                   cd /data
                   # Absolute paths: sqlite3 3.55 reads a first argument that
@@ -78,7 +85,12 @@ spec:
                     test -f "$1" || { echo "$1: not found" >&2; return 1; }
                     mkdir -p "$(dirname "$out")" || return 1
                     rm -f "$tmp" "$tmp-journal" "$tmp-wal" "$tmp-shm"
-                    sqlite3 "/data/$1" ".timeout 30000" ".backup '$tmp'" || return 1
+                    if test "$METHOD" = vacuum; then
+                      copy="VACUUM INTO '$tmp';"
+                    else
+                      copy=".backup '$tmp'"
+                    fi
+                    sqlite3 "/data/$1" ".timeout 30000" "$copy" || return 1
                     # The copy keeps WAL mode; make it a single plain file, then check it.
                     test "$(sqlite3 "$tmp" 'PRAGMA journal_mode=DELETE;')" = delete || return 1
                     test "$(sqlite3 "$tmp" 'PRAGMA integrity_check;')" = ok || return 1
@@ -98,6 +110,8 @@ spec:
               env:
                 - name: DBS
                   value: "${SQLITE_DBS}"
+                - name: METHOD
+                  value: "${SQLITE_METHOD:=backup}"
                 - name: SQLITE_TMPDIR
                   value: /tmp
               securityContext:

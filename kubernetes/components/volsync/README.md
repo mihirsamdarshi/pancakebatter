@@ -70,6 +70,7 @@ VM runs on the same machine as the cluster. Offsite copies are a later decision.
 | `VOLSYNC_SCHEDULE`  | volsync       | Optional, UTC cron, default `0 10 * * *`                                       |
 | `SQLITE_DBS`        | sqlite-export | Required: the databases, relative to the volume root                           |
 | `SQLITE_SCHEDULE`   | sqlite-export | Optional, UTC cron, default `50 9 * * *` (ten minutes before the default slot) |
+| `SQLITE_METHOD`     | sqlite-export | Optional, `backup` (default) or `vacuum`, for a large, busy database (below)   |
 | `APP_UID`/`APP_GID` | both          | The app's user and group, default 568 (see below)                              |
 
 Both the export and the mover run as the app's user and group. The export needs
@@ -117,6 +118,12 @@ copy out of WAL mode, checks it (`PRAGMA integrity_check` and at least one schem
 entry) and only then renames it over the previous export. A failed database keeps
 yesterday's export; the other databases are still exported, and the Job fails.
 The backup then captures the whole volume, exports included.
+
+The online backup starts over each time the app writes, so on a large database
+under constant writes it never finishes. Set `SQLITE_METHOD: vacuum` for such an
+app (Home Assistant does): `VACUUM INTO` copies from one consistent read. It may
+renumber the rowids of a table that has no `INTEGER PRIMARY KEY`, so check the
+app's schema first.
 
 Restore databases from the exports, never from the live `db`, `db-wal` and
 `db-shm`, which restic may have copied at different moments.
