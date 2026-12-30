@@ -1,0 +1,22 @@
+---
+# The personal-app store. Apart from external-secrets-stores, so that a broken
+# Homelab Apps token never blocks the Kustomizations that wait for the Homelab
+# store, and the other way round. wait: true makes it fail visibly if the store
+# does not become Ready.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: external-secrets-stores-apps
+spec:
+  dependsOn:
+    - name: external-secrets
+  interval: 1h
+  path: ./kubernetes/apps/external-secrets/stores-apps/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: external-secrets
+  timeout: 5m
+  wait: true
