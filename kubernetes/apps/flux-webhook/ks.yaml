@@ -8,6 +8,8 @@ metadata:
 spec:
   # The CiliumNetworkPolicy needs the Cilium CRDs.
   dependsOn:
+    - name: external-secrets-stores
+      namespace: external-secrets
     - name: cilium
       namespace: kube-system
   decryption:

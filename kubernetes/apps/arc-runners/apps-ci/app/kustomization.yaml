@@ -5,6 +5,7 @@ resources:
   # Rollback: never prune the Secret and the HelmRelease together; remove the
   # HelmRelease first, wait for the scale set to leave GitHub, then the Secret.
   - ./github-app.sops.yaml
+  - ./externalsecret-check.yaml
   - ./helmrelease.yaml
   - ./hook-template.yaml
   - ./limits.yaml

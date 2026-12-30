@@ -4,6 +4,9 @@ metadata:
   name: github-app
   namespace: arc-runners
   annotations:
+    # Kept when this file leaves Git: External Secrets takes the Secret over
+    # (kubernetes/apps/external-secrets/README.md).
+    kustomize.toolkit.fluxcd.io/prune: disabled
     kustomize.toolkit.fluxcd.io/substitute: disabled
 stringData:
   github_app_id: ENC[AES256_GCM,data:VQgeZ2eAzQ==,iv:4CV418JEXDN0D85im7rGxzh9c5RmR7QzS2AF75NBRpc=,tag:/qkUI300vBfiJPWoXbfdXQ==,type:str]
